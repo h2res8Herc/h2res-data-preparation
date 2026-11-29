@@ -511,6 +511,7 @@ def main():
     ap.add_argument("--timezone", default="UTC", help="Open-Meteo timezone (default UTC)")
     ap.add_argument("--unit-column", default=None, help="Schema unit column (new_unit_name or old_unit_name)")
     ap.add_argument("--output-suffix", default="", help="Suffix added before .csv, e.g. _individual")
+    ap.add_argument("--allow-empty", action="store_true", help="Write an hourly calendar for a country without sourced wind or PV")
     ap.add_argument("--cache-dir", default=None, help="Persistent weather-response cache")
     ap.add_argument(
         "--weather-source", choices=("openmeteo", "renewables-ninja"),
@@ -570,7 +571,7 @@ def main():
     df = df.copy()
     df[col_country] = df[col_country].astype(str).str.strip().str.upper()
     df = df[df[col_country] == args.country.upper()].copy()
-    if df.empty:
+    if df.empty and not args.allow_empty:
         raise SystemExit(f"No rows for country={args.country} found in schema.")
 
     df[col_tech] = df[col_tech].astype(str).str.strip().str.upper()
@@ -581,6 +582,18 @@ def main():
         print("[schema] allowed techs:", ["PHOT", "WTOF", "WTON"])
 
     vre = df[df[col_tech].isin(["PHOT", "WTON", "WTOF"])].copy()
+    year = int(str(args.date_from)[:4])
+    out_wide = out_dir / f"vre_cf_{args.country.upper()}_{year}{args.output_suffix}.csv"
+    out_long = out_dir / f"vre_cf_{args.country.upper()}_{year}{args.output_suffix}_long.csv"
+    if vre.empty and args.allow_empty:
+        end = pd.Timestamp(args.date_to) + pd.Timedelta(days=1)
+        hours = pd.date_range(args.date_from, end, freq="h", tz="UTC", inclusive="left")
+        wide = pd.DataFrame({"time": hours})
+        wide.to_csv(out_wide, index=False)
+        wide.melt(id_vars=["time"], var_name="unit", value_name="cf").to_csv(out_long, index=False)
+        pd.DataFrame({"status": ["NO_SOURCED_VRE"]}).to_csv(summary_path, index=False)
+        print(f"[{args.country}] No sourced wind or PV. Wrote the hourly calendar to {out_wide}", flush=True)
+        return
 
     vre["cap_mw"] = pd.to_numeric(vre[col_cap], errors="coerce")
     vre["lat"] = pd.to_numeric(vre[col_lat], errors="coerce")
@@ -598,7 +611,6 @@ def main():
     if vre.empty:
         raise SystemExit("No valid VRE rows with cap+lat+lon > 0.")
 
-    year = int(str(args.date_from)[:4])
     irena_year = args.irena_year if args.irena_year is not None else year
 
     # group by aggregated unit + tech (each group holds multiple sites)
@@ -829,11 +841,9 @@ def main():
         s = ser.reindex(union_idx).fillna(0.0).astype(float).clip(0.0, 1.0)
         wide[col_name] = s.to_numpy()
 
-    out_wide = out_dir / f"vre_cf_{args.country.upper()}_{year}{args.output_suffix}.csv"
     wide.to_csv(out_wide, index=False)
 
     long = wide.melt(id_vars=["time"], var_name="unit", value_name="cf")
-    out_long = out_dir / f"vre_cf_{args.country.upper()}_{year}{args.output_suffix}_long.csv"
     long.to_csv(out_long, index=False)
 
     # ---- summary (append calibration info)

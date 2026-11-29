@@ -874,6 +874,16 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 emit(name, read_generated(base / name, hourly=True), True)
     from default_model_inputs import complete_defaults
     default_expansions = complete_defaults(data, desired, written, variants, workbook_name, updates)
+    from power_input_links import renewable_expansion, synchronize as synchronize_power_inputs
+    generators, availability, renewable_options = renewable_expansion(
+        read_generated(data / "generators.csv"), read_generated(data / "renewable_availability.csv", hourly=True),
+        desired, read_generated(reference / "data" / "generators.csv"),
+        read_generated(reference / "data" / "renewable_availability.csv", hourly=True),
+    )
+    write_csv(generators, data / "generators.csv")
+    if renewable_options:
+        write_csv(availability, data / "renewable_availability.csv", hourly=True)
+    expansion_units = {entry["unit_name"] for entry in renewable_options}
     for name in dict.fromkeys([workbook_name, *(v["technology_workbook"] for v in variants)]):
         path = data/name
         with pd.ExcelFile(path) as book:
@@ -886,9 +896,8 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                      for zone in sorted({z for _,z in desired}) for fuel in ("Gas","Oil") if (zone,fuel) not in keys]
         if additions:
             replace_sheets(path,{"PE_generation":pd.concat([pe,pd.DataFrame(additions)],ignore_index=True)})
-    from power_input_links import synchronize as synchronize_power_inputs
     native_workbooks = list(dict.fromkeys([name for name in TECH_WORKBOOKS if (data/name).is_file()] + [v["technology_workbook"] for v in variants] + [workbook_name]))
-    power_links = synchronize_power_inputs(data, reference, desired, native_workbooks)
+    power_links = synchronize_power_inputs(data, reference, desired, native_workbooks, expansion_units)
     written.extend(name for name in ['literature_fixed_opex.csv',*(entry['workbook'] for entry in power_links)] if name not in written)
     (output / "generator_input_links.json").write_text(json.dumps(power_links,indent=2),encoding="utf-8")
     from regional_network_inputs import synchronize as synchronize_networks
@@ -907,7 +916,7 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
     network_links=synchronize_networks(data,desired,native_workbooks,grid=grid)
     (output/'network_input_assumptions.json').write_text(json.dumps(network_links,indent=2),encoding='utf-8')
     from policy_input_links import synchronize as synchronize_policy_inputs
-    policy_links=synchronize_policy_inputs(data,reference,desired)
+    policy_links=synchronize_policy_inputs(data,reference,desired,expansion_units)
     (output/'policy_input_assumptions.json').write_text(json.dumps(policy_links,indent=2),encoding='utf-8')
     if policy_links:written.extend(name for name in ('policy.xlsx','policy_efuel.xlsx') if name not in written)
     from industry.complex_regional_inputs import synchronize as synchronize_complex_activity
@@ -968,6 +977,7 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 "missing_generated_inputs": missing,
                 "technology_variants": variants,
                 "default_geography_assumptions": default_expansions,
+                "renewable_expansion_options": renewable_options,
                 "variant_default_assumptions": getattr(args, "variant_default_assumptions", []),
                 "generator_financial_link_method": "physical_generator_financial_links_v1",
                 "generator_financial_links_file": "generator_input_links.json",
@@ -1078,13 +1088,15 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
             subset = demand.loc[demand.System.eq(pair[0]) & demand.Zone.eq(pair[1])]
             if set(subset.period) != set(range(1, 8761)) or subset.period.duplicated().any():
                 errors.append(f"electricity_demand.csv does not cover 8760 distinct hours for {pair}")
-    generated_pairs = set(generators[["System", "Zone"]].drop_duplicates().itertuples(index=False, name=None))
+    metadata_path = output / "bundle_manifest.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+    expansion_units = {entry["unit_name"] for entry in metadata.get("renewable_expansion_options", [])}
+    sourced = generators.loc[~generators.unit_name.isin(expansion_units)]
+    generated_pairs = set(sourced[["System", "Zone"]].drop_duplicates().itertuples(index=False, name=None))
     empty_generation = sorted(pairs - generated_pairs)
     if empty_generation:
         warnings.append("No sourced generator records in active zones " + str(empty_generation)
                         + "; these zones retain their demand and other model inputs.")
-    metadata_path = output / "bundle_manifest.json"
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
     if "power" in metadata.get("generated_sectors", []) and generated_pairs - pairs:
         errors.append(f"Generated generator zones are inactive or absent in technology workbook: {sorted(generated_pairs - pairs)}")
     for issue in metadata.get("missing_generated_inputs", []):

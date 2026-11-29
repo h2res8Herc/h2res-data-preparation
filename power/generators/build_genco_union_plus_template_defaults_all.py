@@ -64,6 +64,7 @@ FUEL_MAP = {
     "gas": "Gas",
     "oil": "Oil",
     "biomass": "Biomass",
+    "solid biomass": "Biomass",
     "waste": "Waste",
     "nuclear": "Nuclear",
     "wind": "Wind",
@@ -74,6 +75,7 @@ FUEL_MAP = {
 
 TECH_MAP = {
     "steam turbine": "STUR",
+    "non": "STUR",
     "sturb": "STUR",
     "st": "STUR",
     "ccgt": "COMC",

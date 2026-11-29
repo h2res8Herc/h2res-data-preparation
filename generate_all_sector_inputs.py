@@ -447,6 +447,7 @@ def run_power(args: argparse.Namespace, maps: dict[str, Path]) -> None:
                     "--schema", vre_schema,
                     "--out-dir", out / "vre" / level,
                     "--country", country,
+                    "--allow-empty",
                     "--date-from", f"{args.vre_year}-01-01",
                     "--date-to", f"{args.vre_year}-12-31",
                     "--timezone", "UTC",

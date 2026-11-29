@@ -128,6 +128,21 @@ class VrePreparationTests(unittest.TestCase):
             summary = pd.read_csv(root / "summary_HR.csv")
             self.assertEqual(summary.status.tolist(), ["ALL_SITES_FAILED"])
 
+    def test_country_without_sourced_wind_or_pv_still_writes_calendar(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            schema = root / "schema.csv"
+            pd.DataFrame(dict(new_unit_name=["HR_Gas"], technology=["STUR"],
+                              cap_mw_old=[10.], lat=[45.], lon=[16.], System=["HR"])).to_csv(schema, index=False)
+            with patch.object(sys, "argv", ["vre", "--schema", str(schema), "--out-dir", str(root),
+                                           "--date-from", "2020-01-01", "--date-to", "2020-12-31", "--allow-empty"]), \
+                 patch.object(vre, "fetch_openmeteo_hourly") as fetch, contextlib.redirect_stdout(io.StringIO()):
+                vre.main()
+            fetch.assert_not_called()
+            wide = pd.read_csv(root / "vre_cf_HR_2020.csv")
+            self.assertEqual(list(wide), ["time"])
+            self.assertEqual(len(wide), 8784)
+
     def test_wind_request_uses_power_curve_units_and_reuses_weather_cache(self):
         response = Mock()
         response.status_code=200
