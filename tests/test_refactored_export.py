@@ -103,6 +103,33 @@ class ElectricityTests(unittest.TestCase):
         frame.loc[0,'period']=2
         with self.assertRaisesRegex(ValueError,'complete non-leap'):hourly(frame,'bad')
 
+class IndustryStorageTests(unittest.TestCase):
+    def test_capex_and_efficiencies_come_from_the_native_template(self):
+        from refactored_input_export import identifier
+
+        exporter = CaseExporter.__new__(CaseExporter)
+        exporter.selected_sectors = {'industry'}
+        exporter.pairs = {('HR', 'HR1')}
+        exporter.countries = {'HR1': 'HR'}
+        exporter.years = [2025, 2030]
+        exporter.book = SimpleNamespace(sheet_names=['industry_heat_stor'])
+        service = identifier('industry', 'Steel', '100_400C')
+        exporter.heat = {identifier('HR', 'HR1', 'heat', service): None}
+        exporter.hstores, exporter.costs, exporter.audit = [], [], {'assumptions': []}
+        exporter.sheet = lambda name: pd.DataFrame([dict(
+            System='HR', zone='HR1', Industry='Steel', category='100_400C', cap_mwh=10.,
+            CAPEX=.1, loss=.0004, efficiency_charge=.85, efficiency_discharge=.92,
+        )])
+
+        exporter.build_heat_storage()
+
+        store, = exporter.hstores
+        self.assertEqual(store['capital_cost_energy'], 100_000.)
+        self.assertEqual(store['standby_loss'], .0004)
+        self.assertEqual(store['efficiency_charge'], .85)
+        self.assertEqual(store['efficiency_discharge'], .92)
+
+
 class TransportTests(unittest.TestCase):
     def test_absolute_activity_energy_emissions_and_stock(self):
         e=CaseExporter.__new__(CaseExporter)

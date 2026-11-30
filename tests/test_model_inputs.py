@@ -292,9 +292,12 @@ class GeneratorTests(unittest.TestCase):
             for unit in (current, child["unit_name"]):
                 primary.append(dict(sector_prim=unit, fuel_prim=fuel, zone="HR1", system="HR", use="Y"))
         fleet, fuels = transport_parameters(pd.DataFrame(generated), pd.DataFrame(template), pd.DataFrame(primary))
-        self.assertEqual(len(fleet), 4)
+        self.assertEqual(len(fleet), 5)
         self.assertEqual(fleet.number.sum(), 40.)
-        conversions = fleet.loc[fleet.compat_parent.notna()]
+        lng = fleet.loc[fleet.unit_name.eq("ICE_MARINE_LNG_LONG")].iloc[0]
+        self.assertEqual((lng.number, lng.compat_parent, lng.compat_kind), (0, "ICE_MARINE_LONG", "marine_newbuild"))
+        self.assertEqual(set(fuels.loc[fuels.sector_prim.eq(lng.unit_name), "fuel_prim"]), {"Gas", "e_methane"})
+        conversions = fleet.loc[fleet.compat_parent.notna() & ~fleet.unit_name.eq(lng.unit_name)]
         self.assertTrue(conversions.number.eq(0).all())
         self.assertTrue(conversions.efficiency_primary.eq(3.).all())
         self.assertTrue(conversions.compat_cost_factor.eq(.15).all())
