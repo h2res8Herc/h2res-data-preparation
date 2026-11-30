@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from power_input_links import link_tables
+from power_input_links import link_tables, renewable_expansion
 from native_input_checks import generator_checks, industry_checks
 from model_input_bundle import pooled_industry
 from h2res_input_schema import annual_limits
@@ -59,6 +59,37 @@ class GeneratorLinkTests(unittest.TestCase):
         self.assertTrue(result.HR_Plant_A.eq(3.4).all())
         self.assertTrue(annual.HR_Plant_A.eq(0).all())
         self.assertEqual(notes[0]['investment_basis'],'explicit_existing_only_zero_build_default')
+
+    def test_missing_pv_and_wind_get_profiles_costs_and_build_limits(self):
+        plants = pd.DataFrame(dict(unit_name=['pv', 'offshore', 'biomass'], System='HR', Zone=['a', 'b', 'b'],
+                                   technology=['PHOT', 'WTOF', 'NON'], fuel_type=['Solar', 'Wind', 'Solid Biomass'],
+                                   CHPType='N', cap_mw=[500., 12., 4.], max_cap=[500., 600., 4.]))
+        reference = pd.DataFrame(dict(unit_name=['HR_PV', 'HR_Wind', 'HR_Biomass'], System='HR', Zone='HR1',
+                                      technology=['PHOT', 'WTON', 'STUR'], fuel_type=['Solar', 'Wind', 'Biomass'],
+                                      CHPType='N', cap_mw=[91., 614., 5.]))
+        availability = pd.DataFrame(dict(period=[2, 1], pv=[.7, .2], offshore=[.2, .3]))
+        reference_availability = pd.DataFrame(dict(period=[1, 2], HR_PV=[.1, .4], HR_Wind=[.4, .8]))
+        targets = {('HR', 'a'), ('HR', 'b'), ('HR', 'c')}
+        generators, profiles, options = renewable_expansion(plants, availability, targets, reference, reference_availability)
+        self.assertEqual(set((row['zone'], row['technology']) for row in options),
+                         {('a', 'WTON'), ('b', 'PHOT'), ('c', 'PHOT'), ('c', 'WTON')})
+        self.assertEqual(generators.cap_mw.tolist(), [500., 12., 4., 0., 0., 0., 0.])
+        np.testing.assert_allclose(generators.max_cap, [550., 600., 4., 400., 400., 400., 400.])
+        self.assertEqual(generators.loc[2, ['fuel_type', 'technology']].tolist(), ['Biomass', 'STUR'])
+        self.assertEqual(profiles.HR_b_PHOT_new.tolist(), [.7, .2])
+        self.assertEqual(profiles.HR_c_WTON_new.tolist(), [.8, .4])
+        self.assertFalse(renewable_expansion(generators, profiles, targets, reference, reference_availability)[2])
+
+        costs = pd.DataFrame(dict(year=[2020, 2021], HR_PV=[.6, .5], HR_Wind=[1., .9], HR_Biomass=[1., 1.]))
+        limits = pd.DataFrame(dict(year=[2020, 2021], zone='HR1', HR_PV=[0., 100.], HR_Wind=[0., 50.], HR_Biomass=[0., 10.]))
+        units = {row['unit_name'] for row in options}
+        prepared_costs, annual, _ = link_tables(generators, reference, costs, limits, costs, limits,
+                                               targets, dict.fromkeys(targets, 1 / 3), expansion_units=units)
+        self.assertEqual(generator_checks(generators, prepared_costs, annual, [2020, 2021], {'a', 'b', 'c'})[0], [])
+        self.assertEqual(prepared_costs.HR_b_PHOT_new.tolist(), [.6, .5])
+        self.assertEqual(annual.loc[annual.zone.eq('a'), 'pv'].tolist(), [0., 100.])
+        self.assertEqual(annual.loc[annual.zone.eq('c'), 'HR_c_WTON_new'].tolist(), [0., 400.])
+        self.assertTrue(annual.loc[annual.zone.ne('c'), 'HR_c_WTON_new'].eq(0.).all())
 
 
 class IndustryAccountingTests(unittest.TestCase):

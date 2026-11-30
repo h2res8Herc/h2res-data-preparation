@@ -143,6 +143,7 @@ def complete_defaults(data: Path, targets, generated_files, variants, selected_n
     if not targets or targets == {("HR", "HR1")}:
         return []
     from model_input_bundle import pooled_industry, replace_sheets, write_csv
+    from policy_input_links import ANNUAL_SHEETS, ZONE_ONLY_SHEETS
     notes = []
     generated = set(generated_files)
     regional, regional_basis = allocation_weights(data, targets, with_basis=True)
@@ -218,9 +219,8 @@ def complete_defaults(data: Path, targets, generated_files, variants, selected_n
             for sheet in book.sheet_names:
                 if sheet in exclude:
                     continue
-                if path.name in {'policy.xlsx','policy_efuel.xlsx'} and sheet in {'generation_targets','hydro_caps','biomass_caps','outside_trade'}:
-                    # Native Zone='*' expresses national annual totals. These
-                    # are scoped explicitly by policy_input_links, not cloned.
+                if path.name in {'policy.xlsx', 'policy_efuel.xlsx'} and sheet in (*ANNUAL_SHEETS, *ZONE_ONLY_SHEETS):
+                    # The policy linker handles national totals and zone-only keys.
                     continue
                 headers = next(book.book[sheet].iter_rows(min_row=1, max_row=1, values_only=True), ())
                 if not any(str(value).lower() == "system" for value in headers):

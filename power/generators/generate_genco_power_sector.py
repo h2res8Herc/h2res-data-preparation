@@ -50,6 +50,7 @@ PROJECT_ROOT = SCRIPT_DIR.parent
 if str(PROJECT_ROOT.parent) not in sys.path:
     sys.path.insert(0,str(PROJECT_ROOT.parent))
 from power_asset_inventory import partition_generator_assets, write_asset_inventory
+from power_input_links import generator_parameters
 
 DEFAULT_EXISTING_BUILT_DIR = SCRIPT_DIR / "genco_built_all"
 DEFAULT_RAW_BUILT_DIR = SCRIPT_DIR / "genco_built_from_raw"
@@ -314,7 +315,6 @@ def make_unit_names_unique(df: pd.DataFrame) -> pd.DataFrame:
 
 def format_sdewes18(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
-    out["max_cap"] = out["cap_mw"]
 
     if "STOCapacity" in out.columns:
         out["STOCapacityGWh"] = pd.to_numeric(out["STOCapacity"], errors="coerce") / 1000.0
@@ -325,7 +325,7 @@ def format_sdewes18(df: pd.DataFrame) -> pd.DataFrame:
         if col not in out.columns:
             out[col] = pd.NA
 
-    return out[SDEWES18_COLUMNS].copy()
+    return generator_parameters(out)[SDEWES18_COLUMNS].copy()
 
 
 def combine_built_genco(
