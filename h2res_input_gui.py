@@ -19,7 +19,7 @@ from pathlib import Path
 from tkinter import BooleanVar, StringVar, Tk, filedialog, messagebox
 from tkinter import scrolledtext, ttk
 
-from preparation_options import skip_vre_for_config, skip_hydro_for_config
+from preparation_options import portable_reference_path, skip_vre_for_config, skip_hydro_for_config
 
 
 ROOT = Path(__file__).resolve().parent
@@ -108,9 +108,7 @@ def build_command(config: dict, python_executable: str | None = None) -> list[st
         cmd += ["--model-root", config["model_root"]]
         cmd += ["--model-reference", str(Path(config["data_root"]) / "native_templates" / Path(config["model_root"]).resolve().name)]
     elif config.get("model_reference"):
-        templates = Path(config["model_reference"])
-        if templates.resolve() == (ROOT / "model_reference").resolve():
-            templates = DEFAULT_TEMPLATE_DIRECTORY
+        templates = portable_reference_path(config["model_reference"], DEFAULT_TEMPLATE_DIRECTORY)
         cmd += ["--model-reference", str(templates)]
     cmd.append("--model-export" if config.get("model_export", True) else "--no-model-export")
     if config.get('refactored_export'):
@@ -572,8 +570,8 @@ COMMON PROBLEMS
             for key, value in data.items():
                 if key in self.vars:
                     self.vars[key].set(value)
-            if Path(str(self.vars["model_reference"].get())).resolve() == (ROOT / "model_reference").resolve():
-                self.vars["model_reference"].set(str(DEFAULT_TEMPLATE_DIRECTORY))
+            templates = portable_reference_path(self.vars["model_reference"].get(), DEFAULT_TEMPLATE_DIRECTORY)
+            self.vars["model_reference"].set(str(templates))
             if self.vars["input_action"].get() not in {"generate", "export existing outputs"}:
                 self.vars["input_action"].set("generate")
                 self.vars["model_root"].set("")
@@ -587,8 +585,8 @@ COMMON PROBLEMS
             command = build_command(config)
             from preparation_dependencies import dependencies_for_config, require_dependencies
             require_dependencies(dependencies_for_config(config))
-            templates = Path(str(self.vars["model_reference"].get()))
-            if self.vars["model_export"].get() and not (templates / "manifest.json").is_file():
+            templates = portable_reference_path(self.vars["model_reference"].get(), DEFAULT_TEMPLATE_DIRECTORY)
+            if self.vars["model_export"].get() and not config.get("model_root") and not (templates / "manifest.json").is_file():
                 raise ValueError("Choose the portable format/technology templates directory on Output format (normally model_reference). A model installation is not needed.")
         except ImportError as exc:
             messagebox.showerror("Preparation dependencies", str(exc))

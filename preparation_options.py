@@ -1,5 +1,16 @@
 """Shared source-selection rules for the runner and preparation frontend."""
 
+from pathlib import Path
+
+
+def portable_reference_path(configured, default):
+    path = Path(configured)
+    legacy = default.with_name("model_reference")
+    if (path.resolve() == legacy.resolve() or
+            (path.name in {default.name, legacy.name} and not (path / "manifest.json").is_file())):
+        return default
+    return path
+
 
 def vre_profiles_required(sectors, *, model_export=True, model_ready_package=True,
                           require_model_ready=False, existing_only=False):

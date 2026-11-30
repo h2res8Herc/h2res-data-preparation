@@ -708,7 +708,7 @@ class CaseExporter:
             for r in self.local(self.sheet(sheet)).to_dict('records'):
                 energy=number(r,'cap_mw')*number(r,'storage_capacity_relation')
                 if energy>0:
-                    stocks.append((r,self.bus(r['zone'],'heat',kind,loss=self.dh_loss if kind=='DH' else 0),energy,0.))
+                    stocks.append((r,self.bus(r['zone'],'heat',kind,loss=self.dh_loss if kind=='DH' else 0),energy,0.,1.,1.))
         industry_storage=self.local(self.sheet('industry_heat_stor')) if self.sector_enabled('industry') and 'industry_heat_stor' in self.book.sheet_names else pd.DataFrame()
         for r in industry_storage.to_dict('records'):
             if not enabled(r.get('include_in_the_model','Y')):continue
@@ -719,12 +719,14 @@ class CaseExporter:
             if bus not in self.heat:continue
             energy=number(r,'cap_mwh')
             if energy<=0:continue
-            stocks.append((r,bus,energy,number(r,'CAPEX')*1e6))
-        for i,(r,bus,energy,cost) in enumerate(stocks):
+            charge = number(r,'efficiency_charge',1.)
+            discharge = number(r,'efficiency_discharge',number(r,'efficiency',1.))
+            stocks.append((r,bus,energy,number(r,'CAPEX')*1e6,charge,discharge))
+        for i,(r,bus,energy,cost,charge,discharge) in enumerate(stocks):
             zone=r['zone'];name=identifier(bus,'thermal_store',r.get('unit_name',r.get('Industry','industry')),r.get('category','all'),i)
             self.hstores.append(dict(system=self.countries[zone],region=zone,name=name,tech='ThermalStorage',
                 carrier_in='heat',carrier_out='heat',bus_in=bus,bus_out=bus,e_nom=energy,e_nom_max=energy,e_min=0,
-                duration_charge=4,duration_discharge=4,efficiency_charge=1,efficiency_discharge=1,
+                duration_charge=4,duration_discharge=4,efficiency_charge=charge,efficiency_discharge=discharge,
                 standby_loss=number(r,'loss'),capital_cost_energy=cost,capital_cost_power_charge=0,capital_cost_power_discharge=0,
                 lifetime=number(r,'life_time',20),spillage_cost=0,final_cap=number(r,'final_life_cap',.1),
                 decom_start_existing=number(r,'decom_start_existing_cap',8),decom_start_new=number(r,'decom_start_new',10)))

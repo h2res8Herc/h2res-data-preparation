@@ -415,9 +415,13 @@ def aggregate_country(country_dir: Path, zone_map_path: Path) -> pd.DataFrame:
     out = pd.concat([out.reset_index(drop=True), extra.reset_index(drop=True)], axis=1)
     out["number"] = pd.to_numeric(out["number"], errors="coerce").fillna(0.0)
     out = transport_efficiencies(out)
-    return out[FINAL_COLUMNS].sort_values(
+    from transport.script.rail_fleet import allocate_rail_fleet
+    out, rail_fleet = allocate_rail_fleet(out)
+    result = out[FINAL_COLUMNS].sort_values(
         ["System", "zone", "sector", "unit_name", "type"]
     ).reset_index(drop=True)
+    result.attrs["rail_fleet"] = rail_fleet
+    return result
 
 
 def model_ready(frame: pd.DataFrame) -> pd.DataFrame:
@@ -707,12 +711,14 @@ def main(argv: Iterable[str] | None = None) -> int:
                 args.nuts3, args.countries, args.data_dir / "automatic_zone_map.csv"
             )
         combined: list[pd.DataFrame] = []
+        args.rail_fleet = []
         if args.skip_allocation:
             from sector_method_provenance import validate_transport_allocation
             validate_transport_allocation(args)
         for country in args.countries:
             country_dir = args.out_root / country
             compact = aggregate_country(country_dir, args.zone_map)
+            args.rail_fleet.extend(compact.attrs.get("rail_fleet", []))
             ready = model_ready(compact)
             primary = transport_ice_prim(ready) if args.efuels else None
             validate(compact, ready)

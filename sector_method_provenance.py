@@ -199,6 +199,7 @@ def write_transport(args):
     countries, input_records = _checked_transport_countries(args)
     names = ["transport_all.csv","transport_profiles.csv","transport_demand.csv"]
     details = dict(method_id="paper_transport_v1",countries=countries,sources=input_records,
+                   rail_fleet=getattr(args, "rail_fleet", []),
                    files={name:file_hash(root / "combined" / name) for name in names})
     (root / "combined/paper_generation.json").write_text(json.dumps(details,indent=2),encoding="utf-8")
 

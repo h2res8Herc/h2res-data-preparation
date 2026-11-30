@@ -1,0 +1,77 @@
+country,vehicle,year,diesel,electric,diesel_basis,electric_basis
+AL,LOC,2020,21,0,Eurostat reported,Eurostat reported
+AL,RCA,2023,0,0,Eurostat reported,Eurostat reported
+AT,LOC,2020,356,907,Eurostat reported,Eurostat reported
+AT,RCA,2020,196,523,Eurostat reported,Eurostat reported
+BA,LOC,2020,93,75,Eurostat reported,Eurostat reported
+BA,RCA,2020,4,16,Eurostat reported,Eurostat reported
+BE,LOC,2021,330,269,Eurostat reported (i),Eurostat reported (i)
+BE,RCA,2021,188,2249,Eurostat reported (i),Eurostat reported (i)
+BG,LOC,2021,117,297,Eurostat reported (i),Eurostat reported (i)
+BG,RCA,2023,27,101,Eurostat reported (i),Eurostat reported (i)
+CH,LOC,2023,81,742,Eurostat reported (i),Eurostat reported (i)
+CH,RCA,2020,957,2469,Eurostat reported,Eurostat reported
+CZ,LOC,2020,1088,878,Eurostat reported,Eurostat reported
+CZ,RCA,2020,873,314,Eurostat reported,Eurostat reported
+DE,LOC,2020,2258,2313,Eurostat reported (b),Eurostat reported (b)
+DE,RCA,2000,2235,4711,Eurostat reported,Eurostat reported
+DK,LOC,2020,76,33,Eurostat reported,Eurostat reported
+DK,RCA,2020,790,1268,Eurostat reported,Eurostat reported
+EE,LOC,2020,187,1,Eurostat reported,Eurostat total minus reported other traction
+EE,RCA,2020,32,18,Eurostat reported,Eurostat reported
+EL,LOC,2020,56,16,Eurostat reported,Eurostat reported
+EL,RCA,2020,85,60,Eurostat reported,Eurostat reported
+ES,LOC,2020,220,244,Eurostat reported,Eurostat reported
+ES,RCA,2020,141,1117,Eurostat reported,Eurostat reported
+FI,LOC,2018,217,173,Eurostat reported,Eurostat reported
+FI,RCA,2018,16,218,Eurostat reported,Eurostat reported
+FR,LOC,2020,2706,1457,Eurostat reported,Eurostat reported
+FR,RCA,2020,1212,6908,Eurostat reported,Eurostat reported
+GE,LOC,2020,78,112,Eurostat reported,Eurostat reported
+GE,RCA,1999,0,90,Eurostat reported,Eurostat reported
+HR,LOC,2020,165,141,Eurostat reported,Eurostat reported
+HR,RCA,2020,113,65,Eurostat reported,Eurostat reported
+HU,LOC,2020,570,584,Eurostat reported,Eurostat reported
+HU,RCA,2020,306,186,Eurostat reported,Eurostat reported
+IE,LOC,2001,107,0,Eurostat reported,Eurostat total minus reported other traction
+IE,RCA,2001,64,53,Eurostat reported,Eurostat reported
+IT,LOC,2020,654,1918,Eurostat reported,Eurostat reported
+IT,RCA,2024,1684,8083,Eurostat reported (i),Eurostat reported (i)
+LT,LOC,2020,214,0,Eurostat reported,Eurostat reported
+LT,RCA,2020,92,42,Eurostat reported (i),Eurostat reported (i)
+LU,LOC,2020,36,39,Eurostat reported,Eurostat reported
+LU,RCA,2020,0,62,Eurostat reported,Eurostat reported
+LV,LOC,2020,201,0,Eurostat reported,Eurostat reported
+LV,RCA,2020,25,79,Eurostat reported,Eurostat reported
+MD,LOC,2020,146,0,Eurostat reported,Eurostat reported
+MD,RCA,2020,20,0,Eurostat reported,Eurostat reported
+ME,LOC,2019,14,16,Eurostat reported,Eurostat reported
+ME,RCA,2019,0,7,Eurostat total minus reported other traction,Eurostat reported
+MK,LOC,2020,26,17,Eurostat reported,Eurostat reported
+MK,RCA,2020,12,8,Eurostat reported,Eurostat reported
+NL,LOC,2023,126,109,Eurostat reported (i),Eurostat reported (i)
+NL,RCA,2024,528,3652,Eurostat reported (i),Eurostat reported (i)
+NO,LOC,2023,41,68,Eurostat reported (i),Eurostat reported (i)
+NO,RCA,2023,32,284,Eurostat reported (i),Eurostat reported (i)
+PL,LOC,2020,1941,1730,Eurostat reported,Eurostat reported
+PL,RCA,2020,405,3770,Eurostat reported (e),Eurostat reported (e)
+PT,LOC,2020,70,62,Eurostat reported,Eurostat reported
+PT,RCA,2020,54,197,Eurostat reported,Eurostat reported
+RO,LOC,2020,1337,867,Eurostat reported,Eurostat reported
+RO,RCA,2020,517,57,Eurostat reported,Eurostat reported
+RS,LOC,2020,118,131,Eurostat reported,Eurostat reported
+RS,RCA,2020,96,100,Eurostat reported,Eurostat reported
+SE,LOC,2020,181,439,Eurostat reported,Eurostat reported
+SE,RCA,2020,74,2231,Eurostat reported,Eurostat reported
+SI,LOC,2020,67,79,Eurostat reported,Eurostat reported
+SI,RCA,2020,75,38,Eurostat reported,Eurostat reported
+SK,LOC,2020,439,462,Eurostat reported,Eurostat reported
+SK,RCA,2020,245,184,Eurostat reported,Eurostat reported
+TR,LOC,2020,565,125,Eurostat reported,Eurostat reported
+TR,RCA,2020,99,112,Eurostat reported,Eurostat reported
+UA,LOC,2020,1982,1595,Eurostat reported,Eurostat reported
+UA,RCA,2000,386,1443,Eurostat reported,Eurostat reported
+UK,LOC,1994,1629,258,Eurostat reported,Eurostat reported
+UK,RCA,1994,1685,2198,Eurostat reported,Eurostat reported
+XK,LOC,2020,9,0,Eurostat reported,Eurostat reported
+XK,RCA,2020,6,0,Eurostat reported,Eurostat reported

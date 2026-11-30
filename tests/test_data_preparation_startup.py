@@ -8,10 +8,17 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from h2res_input_gui import DataPreparationGui, build_command
+from h2res_input_gui import DEFAULT_TEMPLATE_DIRECTORY, DataPreparationGui, build_command
 
 
 class PreparationFrontendTests(unittest.TestCase):
+    def test_moved_portable_default_uses_the_current_package_templates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            previous = Path(folder) / DEFAULT_TEMPLATE_DIRECTORY.name
+            command = build_command(dict(countries='HR', spatial_level='country', out_root='out', data_root='cache',
+                                         sector_transport=True, model_reference=str(previous)))
+        self.assertEqual(command[command.index('--model-reference') + 1], str(DEFAULT_TEMPLATE_DIRECTORY))
+
     def test_legacy_settings_cannot_turn_frontend_into_model_import_or_execution(self):
         app = DataPreparationGui.__new__(DataPreparationGui)
         settings = dict(countries="HR", spatial_level="country", out_root="prepared", data_root="cache",

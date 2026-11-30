@@ -27,6 +27,7 @@ from h2res_input_schema import annual_limits, model_calendar, transport_identifi
 ROOT = Path(__file__).resolve().parent
 MODEL_VERSION = "H2RES_2.11.2026_novi"
 DEFAULT_MODEL_ROOT = Path(r"D:\POSAO\H2RES_2.11.2026_novi")
+PREFERRED_MODEL_ROOT = Path(r"D:\POSAO\finalni_26.11.2026")
 LEGACY_REFERENCE = ROOT / "model_reference"
 DEFAULT_REFERENCE = ROOT / "model_reference_2_11_2026"
 TECH_WORKBOOKS = (
@@ -49,7 +50,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def snapshot_reference(model_root: Path, destination: Path = DEFAULT_REFERENCE) -> dict:
+def snapshot_reference(model_root: Path, destination: Path = DEFAULT_REFERENCE, *, skip_archives: bool = False) -> dict:
     """Snapshot the complete live data tree; the model directory is read-only."""
     source = model_root.resolve() / "data"
     destination = destination.resolve()
@@ -59,8 +60,10 @@ def snapshot_reference(model_root: Path, destination: Path = DEFAULT_REFERENCE) 
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise FileNotFoundError("Model reference inputs missing: " + ", ".join(missing))
-    files = sorted(path for path in source.rglob("*") if path.is_file())
-    directories = sorted(path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_dir())
+    paths = [path for path in source.rglob("*") if not skip_archives or
+             (path.relative_to(source).parts[0] != "arhiva" and path.name not in {"arhiva.zip", "modified.zip"})]
+    files = sorted(path for path in paths if path.is_file())
+    directories = sorted(path.relative_to(source).as_posix() for path in paths if path.is_dir())
     (destination / "data").mkdir(parents=True, exist_ok=True)
     for name in directories:
         (destination / "data" / name).mkdir(parents=True, exist_ok=True)
@@ -153,14 +156,22 @@ def replace_sheets(path: Path, sheets: dict[str, pd.DataFrame]) -> None:
 
 
 def reference_for(args) -> Path:
+    from preparation_options import portable_reference_path
+
     reference = args.model_reference.resolve()
-    # Existing GUI windows may still pass the old default template directory.
-    if not args.model_root and reference == LEGACY_REFERENCE.resolve():
-        reference = DEFAULT_REFERENCE.resolve()
+    model_root = args.model_root
+    if not model_root:
+        reference = portable_reference_path(reference, DEFAULT_REFERENCE).resolve()
+    if (model_root is None and reference == DEFAULT_REFERENCE.resolve()
+            and (PREFERRED_MODEL_ROOT / 'data' / 'flex_tech.xlsx').is_file()):
+        reference = args.data_root.resolve() / 'native_templates' / PREFERRED_MODEL_ROOT.name
+        if getattr(args, 'refresh_sources', False) or not (reference / 'manifest.json').is_file():
+            model_root = PREFERRED_MODEL_ROOT
     args.model_reference = reference
-    if args.model_root or not (reference / "manifest.json").is_file():
-        source = args.model_root or DEFAULT_MODEL_ROOT
-        snapshot_reference(source, reference)
+    if model_root or not (reference / "manifest.json").is_file():
+        source = model_root or DEFAULT_MODEL_ROOT
+        snapshot_options = {"skip_archives": True} if source.resolve() == PREFERRED_MODEL_ROOT.resolve() else {}
+        snapshot_reference(source, reference, **snapshot_options)
         print(f"Portable model reference: {reference}", flush=True)
     info = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
     version = info.get("model_version") or Path(info.get("model_root") or MODEL_VERSION).name
@@ -489,28 +500,50 @@ def export_complex_sector(args, mapping: pd.DataFrame) -> None:
 
 
 def add_inland_transport_costs(updates, workbook):
-    """Retain native inland costs and supply missing inland conversion trajectories."""
+    """Price marine options against the conventional vessel in the same service."""
+    from transport.script.marine_inputs import LNG_UNIT, LONG_PARENT, LNG_NEWBUILD_MULTIPLIER
     fleet = updates["transport_all"]
     units = fleet.loc[fleet.sector.eq("Inland_waterways"), "unit_name"].unique()
-    if len(units) == 0:
+    lng = fleet.unit_name.eq(LNG_UNIT).any()
+    if len(units) == 0 and not lng:
         return
     costs = pd.read_excel(workbook, "tech_cost_years")
     added = {}
     for unit in units:
-        if unit.endswith("_MID") and unit not in costs:
+        if unit.endswith("_MID") and (unit not in costs or unit.startswith(("ICE_MARINE_METHANOL_", "ICE_MARINE_AMMONIA_", "RETROFIT_"))):
             coastal = unit.removesuffix("_MID") + "_SHORT"
+            if unit in costs and not costs[unit].equals(costs.get(coastal)):
+                continue  # Explicit class-specific assumption in the selected reference.
             if coastal not in costs:
                 raise ValueError(f"No inland or coastal cost trajectory for {unit}")
-            added[unit] = costs[coastal]
+            if unit.startswith("RETROFIT_") or unit.startswith(("ICE_MARINE_METHANOL_", "ICE_MARINE_AMMONIA_")):
+                coastal_base = pd.to_numeric(costs["ICE_MARINE_SHORT"], errors="raise")
+                inland_base = pd.to_numeric(costs.get("ICE_MARINE_MID", coastal_base), errors="raise")
+                if not np.isfinite(coastal_base).all() or coastal_base.le(0).any() or not np.isfinite(inland_base).all() or inland_base.le(0).any():
+                    raise ValueError(f"Missing positive annual vessel reference costs for {unit}")
+                added[unit] = inland_base * (costs[coastal] / coastal_base)
+            else:
+                added[unit] = costs[coastal]
+    if lng and LNG_UNIT not in costs:
+        added[LNG_UNIT] = costs[LONG_PARENT] * LNG_NEWBUILD_MULTIPLIER
     if added:
-        updates["tech_cost_years"] = pd.concat([costs, pd.DataFrame(added)], axis=1)
+        updates["tech_cost_years"] = pd.concat([costs.drop(columns=list(added), errors="ignore"),
+                                                pd.DataFrame(added, index=costs.index)], axis=1)
 
 
 def transport_parameters(generated: pd.DataFrame, template: pd.DataFrame,
                          primary: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     """Keep current paid engine conversions and fuel compatibility metadata."""
     from transport.script.activity_units import transport_efficiencies
+    from transport.script.marine_inputs import LNG_UNIT, add_lng_newbuild, complete_domestic_stock, marine_fuel_options
+    from transport.script.rail_fleet import allocate_rail_fleet
+    generated = generated.loc[~generated.unit_name.eq(LNG_UNIT)].copy()
     generated = transport_efficiencies(transport_identifiers(generated))
+    generated, rail_fleet = allocate_rail_fleet(generated)
+    for key, block in generated.groupby(["System", "zone"]):
+        sectors = set(block.sector)
+        if "Domestic_shipping" in sectors and sectors.intersection({"Domestic_coastal_shipping", "Inland_waterways"}):
+            raise ValueError(f"Overlapping combined and split domestic shipping demand for {key}")
     generated = generated.rename(columns={c: int(c) for c in generated if re.fullmatch(r"\d{4}", str(c))})
     if template.zone.eq("HR1").any():
         template = template.loc[template.zone.eq("HR1")].copy()
@@ -536,13 +569,18 @@ def transport_parameters(generated: pd.DataFrame, template: pd.DataFrame,
         children = derived.loc[derived.compat_parent.eq(original["unit_name"]) & derived.sector.eq(original["sector"])] if not derived.empty else derived
         for child in children.drop_duplicates(["unit_name", "sector"]).to_dict("records"):
             child.update(zone=original["zone"], System=original["System"], total_load=original["total_load"], number=0.)
+            if child.get("compat_kind") == "marine_retrofit":
+                child["life_time"] = 10
             if source is not None and float(source.efficiency_primary) > 0:
                 child["efficiency_primary"] = (float(original["efficiency_primary"]) * float(child["efficiency_primary"])
                                                 / float(source.efficiency_primary))
             rows.append(child)
-    result = pd.DataFrame(rows)
+    result = complete_domestic_stock(pd.DataFrame(rows))
     if primary is None:
+        result.attrs["rail_fleet"] = rail_fleet
         return result, None
+    result = add_lng_newbuild(result)
+    result.attrs["rail_fleet"] = rail_fleet
     fuel_rows = []
     for row in result.itertuples(index=False):
         options = primary.loc[primary.sector_prim.eq(row.unit_name)]
@@ -551,6 +589,7 @@ def transport_parameters(generated: pd.DataFrame, template: pd.DataFrame,
             options = primary.loc[primary.sector_prim.eq(donor)].assign(sector_prim=row.unit_name)
         if options.zone.eq("HR1").any():
             options = options.loc[options.zone.eq("HR1")]
+        options = marine_fuel_options(row.unit_name, options)
         options = options.drop_duplicates(["sector_prim", "fuel_prim"])
         if row.type in ("ICE", "HYBRID") and options.empty:
             raise ValueError(f"No current primary-fuel compatibility mapping for {row.unit_name}")
@@ -977,6 +1016,7 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 "missing_generated_inputs": missing,
                 "technology_variants": variants,
                 "default_geography_assumptions": default_expansions,
+                "rail_fleet": updates.get("transport_all", pd.DataFrame()).attrs.get("rail_fleet", []),
                 "renewable_expansion_options": renewable_options,
                 "variant_default_assumptions": getattr(args, "variant_default_assumptions", []),
                 "generator_financial_link_method": "physical_generator_financial_links_v1",
@@ -1208,6 +1248,34 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
         fleet = transport.loc[transport.System.eq(pair[0]) & transport.zone.eq(pair[1])]
         if fleet.empty:
             errors.append(f"transport_all has no equipment for {pair}")
+        from transport.script.marine_inputs import DOMESTIC_VESSELS
+        active_ships = fleet.loc[fleet.sector.isin(DOMESTIC_VESSELS)]
+        if "include_in_the_model" in active_ships:
+            active_ships = active_ships.loc[active_ships.include_in_the_model.eq("Y")]
+        demand = transport_curves["transport_demand.csv"]
+        available = transport_curves["transport_profiles.csv"]
+        demand = demand.loc[demand.System.eq(pair[0]) & demand.zone.eq(pair[1])].set_index("period")
+        available = available.loc[available.System.eq(pair[0]) & available.zone.eq(pair[1])].set_index("period")
+        for sector, ships in active_ships.groupby("sector"):
+            loads = pd.to_numeric(ships.total_load, errors="coerce")
+            stocks = pd.to_numeric(ships.number, errors="coerce")
+            if (not np.isfinite(loads).all() or loads.nunique() != 1 or loads.lt(0).any()
+                    or not np.isfinite(stocks).all() or stocks.lt(0).any()
+                    or (loads.iloc[0] > 0 and stocks.sum() <= 0)):
+                errors.append(f"Invalid domestic vessel stock or demand for {pair}/{sector}")
+            if sector not in demand or not demand.index.equals(available.index):
+                errors.append(f"Missing or misaligned navigation hours for {pair}/{sector}")
+                continue
+            weights = pd.to_numeric(demand[sector], errors="coerce")
+            for ship in ships.itertuples():
+                parent = getattr(ship, "compat_parent", None)
+                unit = parent if pd.notna(parent) else ship.unit_name
+                if unit not in available:
+                    continue  # Reported by the transport column check below.
+                curve = pd.to_numeric(available[unit], errors="coerce")
+                if (not np.isfinite(weights).all() or weights.lt(0).any() or not curve.between(0, 1).all()
+                        or (loads.iloc[0] > 0 and ((1 - curve) * weights).sum() <= 0)):
+                    errors.append(f"Invalid domestic operating profile for {pair}/{sector}/{unit}")
         for name, curve in transport_curves.items():
             local = curve.loc[curve.System.eq(pair[0]) & curve.zone.eq(pair[1])]
             if len(local) != 8760 or local.period.duplicated().any():
