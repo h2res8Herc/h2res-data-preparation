@@ -8,7 +8,7 @@ import pandas as pd
 from openpyxl.utils import get_column_letter as letter
 
 
-def link(path, profiles):
+def link(path, profiles, *, size_for_peak=False):
     from model_input_bundle import sheet_paths
     with pd.ExcelFile(path) as book:
         source = book.parse("Industry_data")
@@ -35,6 +35,12 @@ def link(path, profiles):
     if not has_category:
         source["category"]="all"
     active=set(source.loc[source.include_in_the_model.astype(str).str.strip().str.upper().isin(["Y","YES","TRUE","1","1.0"]),keys].itertuples(index=False,name=None))
+    peaks = {}
+    if size_for_peak:
+        from industry.capacity import pooled_peaks
+        excluded = pd.Series((key not in active for key in source[keys].itertuples(index=False, name=None)),
+                             index=source.index, dtype=bool)
+        peaks = pooled_peaks(source.loc[excluded & ~source.unit_name.str.startswith("HP_industry_", na=False)], profiles)
     weights={}
     for s,z,b,k in source[keys].drop_duplicates().itertuples(index=False,name=None):
         name=b if k=="all" else f"{b}[{k}]"
@@ -89,6 +95,9 @@ def link(path, profiles):
         for k in pool:
             if k in source and (k in ("cap_mw","max_cap","CC_cap","Reboiler_cap","Tank_stor_cap") or re.fullmatch(r"(?:CC_|Reboiler_|Tank_stor_)?max_inv_period(?:_\d{4})?",str(k))):
                 expr[k]=f"SUMIFS({src(k)},{criteria},{prefix}{rng('N')},1)"
+        if size_for_peak and "cap_mw" in expr:
+            peak = peaks.get((row["System"], row["zone"]), 0.)
+            expr["cap_mw"] = f"MAX({expr['cap_mw']},{peak:.15g}*{addr('share_fuel_2020')})"
         for k,f in expr.items():
             if k in pool and pd.notna(row[k]):
                 formulas[addr(k).replace("$","").encode()]=escape(f).encode()

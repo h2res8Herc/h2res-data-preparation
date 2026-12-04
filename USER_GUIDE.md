@@ -277,10 +277,24 @@ python generate_all_sector_inputs.py --countries SI --sectors power --electricit
 ```
 
 Monthly ENTSO-E Actual Total Load responses are cached under
-`data_all/entsoe_load`. Packaged 2019 NUTS3 distributions are used only as
+`<Data cache folder>/entsoe_load/<country>/<year>/<month>.xml`. To transfer a
+previous run, copy the monthly XML files into that tree and leave **Refresh
+downloaded source data** off. Packaged 2019 NUTS3 distributions are used as
 normalized spatial weights, so the selected ENTSO-E year determines the hourly
 and annual demand magnitude. Use **Skip electricity-demand profiles** or
 `--skip-electricity-demand` when this input is not required.
+
+If the ENTSO-E connection fails with a certificate verification error, ask IT
+to check that the Windows PC trusts the approved network CA. If IT supplies a
+PEM CA bundle, open Command Prompt in the loader folder and launch it with:
+
+```bat
+set "H2RES_CA_BUNDLE=C:\path\to\approved-ca-bundle.pem"
+START_DATA_PREPARATION.bat
+```
+
+The ENTSO-E and standalone transport downloaders add that bundle to the
+default trusted roots and verify certificates and hostnames.
 
 The generated `power/demand` folder contains national load, NUTS3 long-format
 demand, selected model-zone long-format demand, and a model-zone wide table.
@@ -353,6 +367,12 @@ model assumptions fill inputs not sourced online; provenance is recorded outside
 See [the native model-data guide](docs/MODEL_DATA_2_11_2026.md) for workbook
 selection, defaults, the complete structure and re-exporting cached sources.
 
+For generated industrial inputs, existing capacity is at least the relevant
+base-year hourly useful-output peak multiplied by the baseline fuel share.
+The pooled remainder uses coincident hourly demand. Process-level capacities
+use the first model year and the corresponding normalized industry profile.
+The validation report checks the exported capacity against these requirements.
+
 ## Intermediate output structure
 
 ```text
@@ -382,6 +402,11 @@ country-cache handling and the offline regression/integration results.
   restart the GUI.
 - API failures can generally be resumed: completed weather requests remain in
   the cache directory.
+- Transport normally reuses a readable cached or bundled JRC EIGL GeoTIFF
+  for each road energy carrier. With **Refresh downloaded source data**
+  selected, it retries temporary download failures such as HTTP 503 and logs
+  any use of an existing raster. The bundled files are attributed in
+  [the EIGL source note](transport/data/eigl_2019/README.txt).
 - Use **Open output folder** to inspect results and quality reports.
 - An older shipping-identifier error mentioning `ICE_MARINE_DOM` or
   `ICE_MARINE_INT` occurs during model-data export. The current preparer maps

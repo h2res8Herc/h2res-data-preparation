@@ -31,7 +31,7 @@ def outside_supply_checks(shares, curves):
     return errors
 
 
-def industry_checks(industry, simple, profiles, mode):
+def industry_checks(industry, simple, profiles, mode, *, check_peak=False):
     errors, checks = [], {}
     keys = ['System','zone','Industry'] + (['category'] if 'category' in industry else [])
     needed = {'System','zone','Industry','unit_name','fuel_type','include_in_the_model','cap_mw','share_fuel_2020','max_share_fuel','efficiency'}
@@ -67,9 +67,24 @@ def industry_checks(industry, simple, profiles, mode):
         errors.append('simple_industry has duplicate pooled equipment keys')
     source_cap = excluded.groupby(stock_keys,dropna=False).cap_mw.sum().astype(float)
     pooled_cap = simple.groupby(stock_keys,dropna=False).cap_mw.sum().astype(float)
+    if check_peak:
+        from industry.capacity import capacity_floor, pooled_peaks, service_peaks
+        required = capacity_floor(industry, service_peaks(industry, profiles))
+        deficit = required - industry.cap_mw.astype(float)
+        if deficit.gt(1e-6).any():
+            asset = industry.loc[deficit.idxmax(), keys+["unit_name"]].to_dict()
+            errors.append(f"Industry_data capacity is {deficit.max():.6g} MW below its baseline peak requirement at {asset}")
+        peaks = pooled_peaks(excluded, profiles)
+        pool_required = simple.set_index(stock_keys).share_fuel_2020.astype(float)
+        pool_required *= [peaks.get(key[:2], 0.) for key in pool_required.index]
+        stock, floor = source_cap.align(pool_required, fill_value=0.)
+        source_cap = np.maximum(stock, floor)
+        checks.update(peak_capacity_basis="baseline useful-output MW times hourly service peak",
+                      largest_detailed_shortfall_MW=max(0., float(deficit.max())) if len(deficit) else 0.,
+                      pooled_peak_service_MW={f"{system}/{zone}": peak for (system, zone), peak in peaks.items()})
     expected,actual = source_cap.align(pooled_cap,fill_value=0.)
     if not np.allclose(expected,actual,rtol=1e-8,atol=1e-6):
-        errors.append('simple_industry capacity does not equal the fully excluded Industry_data equipment; stocks are missing or double-counted')
+        errors.append('simple_industry capacity differs from the excluded equipment and required base-year peak sizing')
     additive=[c for c in excluded if c in {'max_cap','CC_cap','Reboiler_cap','Tank_stor_cap'}
               or re.fullmatch(r'(?:max_inv_period|CC_max_inv_period|Reboiler_max_inv_period|Tank_stor_max_inv_period)(?:_\d{4})?',str(c))]
     for column in additive:

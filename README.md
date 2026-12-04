@@ -2,9 +2,16 @@
 
 Download public energy data and prepare inputs for the original workbook-based H2RES model and the newer bus-based H2RES-refactored model. This application prepares data; the optimization model runs separately.
 
+## Source update — 4 December 2026
+
+Use **Code → Download ZIP** or clone the repository to get the current loader.
+The source sizes industrial heat capacity against base-year hourly demand and
+adds ENTSO-E certificate guidance and JRC transport raster fallback. The
+November 27 portable ZIP below contains the software from that release.
+
 ## Preparation update — 27 November 2026
 
-[Download the complete current portable ZIP](https://github.com/h2res8Herc/h2res-data-preparation/releases/tag/v2026.11.27), then run SETUP_WINDOWS.bat and START_DATA_PREPARATION.bat.
+[Download the November 27 portable ZIP](https://github.com/h2res8Herc/h2res-data-preparation/releases/tag/v2026.11.27), then run SETUP_WINDOWS.bat and START_DATA_PREPARATION.bat.
 
 Enter `HR,SI` at country level to generate one joint case. For the November 21 native model, select its installation on the Output format tab. Historical heating temperatures can use the bulk archive, and temporary facility-service outages are recorded when cached or alternative evidence is used.
 

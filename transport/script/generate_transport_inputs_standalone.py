@@ -14,6 +14,7 @@ import base64
 import gzip
 import json
 import shutil
+import urllib.parse
 import urllib.request
 
 NUTS_URL = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson"
@@ -32,7 +33,9 @@ EMBEDDED_ASSETS = {
 import importlib.util
 import re
 import sys
+from http.client import IncompleteRead
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Iterable
 
 import numpy as np
@@ -43,10 +46,12 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 TRANSPORT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(TRANSPORT_DIR.parent))
 from h2res_input_schema import transport_identifiers
+from source_downloads import SourceDownloadError, read_source
 from transport.script.activity_units import transport_efficiencies
 
 ALLOCATOR = SCRIPT_DIR / "allocate_transport_to_nuts3_no_pyrosm.py"
 DEFAULT_DATA_DIR = SCRIPT_DIR / "transport_data"
+EIGL_RASTERS = TRANSPORT_DIR / "data" / "eigl_2019"
 FINAL_COLUMNS = [
     "zone", "System", "sector", "unit_name", "type", "total_load",
     "efficiency_primary", "number", "CO2", "average_stor", "average_ch_rate",
@@ -159,8 +164,8 @@ def embedded_bytes(name: str) -> bytes:
         raise ValueError(f"Embedded asset is missing: {name}") from exc
 
 
-def download_file(url: str, path: Path, refresh: bool = False) -> Path:
-    if path.exists() and not refresh:
+def download_file(url: str, path: Path, refresh: bool = False, *, timeout=300, validate=None) -> Path:
+    if path.is_file() and path.stat().st_size > 0 and not refresh:
         print(f"Using cached source: {path}")
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -168,20 +173,59 @@ def download_file(url: str, path: Path, refresh: bool = False) -> Path:
     request = urllib.request.Request(
         url, headers={"User-Agent": "h2res-standalone-transport/1.0"}
     )
-    from tempfile import NamedTemporaryFile
-    with urllib.request.urlopen(request, timeout=300) as response:
+    def save(response):
         with NamedTemporaryFile(dir=path.parent, delete=False) as target:
             partial = Path(target.name)
         try:
             with partial.open("wb") as target:
                 shutil.copyfileobj(response, target, length=1024 * 1024)
             expected = response.headers.get("Content-Length")
-            if not partial.stat().st_size or (expected and partial.stat().st_size != int(expected)):
-                raise OSError(f"Incomplete download from {url}")
+            size = partial.stat().st_size
+            if not size or (expected and size != int(expected)):
+                raise IncompleteRead(b"")
+            if validate is not None and not validate(partial):
+                raise SourceDownloadError(f"Invalid JRC EIGL GeoTIFF received for {path.name}.", temporary=True)
             partial.replace(path)
         finally:
             partial.unlink(missing_ok=True)
+
+    label = f"{path.name} from {urllib.parse.urlsplit(url).hostname}"
+    read_source(request, label, save, timeout=timeout, attempts=4)
     return path
+
+
+def is_eigl_raster(path: Path) -> bool:
+    import rasterio
+    from rasterio.errors import RasterioError
+
+    if not path.is_file():
+        return False
+    try:
+        with rasterio.open(path) as raster:
+            return (raster.driver == "GTiff" and raster.crs is not None and raster.count == 1
+                    and raster.checksum(1) >= 0)
+    except RasterioError:
+        return False
+
+
+def eigl_raster(name: str, data_dir: Path, refresh: bool) -> Path:
+    cached = data_dir / name
+    bundled = EIGL_RASTERS / name
+    if not refresh:
+        for path in (cached, bundled):
+            if is_eigl_raster(path):
+                print(f"Using {'cached' if path == cached else 'bundled'} JRC EIGL raster: {path}", flush=True)
+                return path
+    try:
+        return download_file(f"{RASTER_BASE_URL}/{name}", cached, refresh=True,
+                             timeout=45, validate=is_eigl_raster)
+    except SourceDownloadError as error:
+        if error.temporary:
+            for path in (cached, bundled):
+                if is_eigl_raster(path):
+                    print(f"WARNING: {error} Using existing JRC EIGL raster: {path}", flush=True)
+                    return path
+        raise
 
 
 def materialize_embedded_sources(data_dir: Path, refresh: bool = False) -> tuple[Path, Path]:
@@ -269,14 +313,8 @@ def prepare_standalone_sources(args: argparse.Namespace) -> None:
         NUTS_URL, args.data_dir / "NUTS_RG_01M_2021_4326_LEVL_3.geojson",
         args.refresh_sources,
     )
-    args.oil_raster = args.oil_raster or download_file(
-        f"{RASTER_BASE_URL}/oil_tra_demand_2019.tif",
-        args.data_dir / "oil_tra_demand_2019.tif", args.refresh_sources,
-    )
-    args.el_raster = args.el_raster or download_file(
-        f"{RASTER_BASE_URL}/electricity_tra_demand_2019.tif",
-        args.data_dir / "electricity_tra_demand_2019.tif", args.refresh_sources,
-    )
+    args.oil_raster = args.oil_raster or eigl_raster("oil_tra_demand_2019.tif", args.data_dir, args.refresh_sources)
+    args.el_raster = args.el_raster or eigl_raster("electricity_tra_demand_2019.tif", args.data_dir, args.refresh_sources)
     args.national_dir = args.national_dir or embedded_national
     args.curves_dir = args.curves_dir or args.data_dir / "curves"
     args.pbf_dir = args.pbf_dir or download_country_pbfs(
@@ -764,7 +802,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         from sector_method_provenance import write_transport
         write_transport(args)
         return 0
-    except (FileNotFoundError, ImportError, ValueError) as exc:
+    except (FileNotFoundError, ImportError, SourceDownloadError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

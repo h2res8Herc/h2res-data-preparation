@@ -167,21 +167,25 @@ def update_workbooks(args, data, common_updates, reference=None):
         generated_companion = None
         with pd.ExcelFile(template_path) as book:
             if "industry" in args.sectors:
+                from industry.capacity import size_existing
                 if mode == "complex":
                     base = complex_directory(args, efuels, case)
                     with pd.ExcelFile(base / "industry_inputs.xlsx") as generated:
                         for sheet in ("Industry_data", "simple_industry", "industry_CC", "industry_heat_stor"):
                             if sheet in generated.sheet_names:
                                 updates[sheet] = pd.read_excel(generated, sheet)
-                    updates["simple_industry"] = pooled_industry(updates["Industry_data"],read_generated(base/"industry_heat.csv"),
-                                                                 pd.read_excel(book,"simple_industry"))
+                    profiles = read_generated(industry_base / "industry_heat.csv", hourly=True)
+                    updates["Industry_data"] = size_existing(updates["Industry_data"], profiles)
+                    updates["simple_industry"] = pooled_industry(updates["Industry_data"], profiles,
+                                                                 pd.read_excel(book, "simple_industry"), size_for_peak=True)
                     generated_companion = base / selected_complex_workbook(efuels, case)
                 else:
                     variant = ("efuels" if efuels else "regular") + ("_heat_categories" if mode == "categories" else "")
                     observations = read_generated(industry_base / f"Industry_data_{variant}.csv")
-                    updates["Industry_data"] = industry_parameters(observations, pd.read_excel(book, "Industry_data"))
-                    profiles = read_generated(industry_base / ("industry_category_profiles.csv" if mode == "categories" else "industry_heat.csv"))
-                    updates["simple_industry"] = pooled_industry(updates["Industry_data"], profiles, pd.read_excel(book, "simple_industry"))
+                    profiles = read_generated(industry_base / ("industry_category_profiles.csv" if mode == "categories" else "industry_heat.csv"), hourly=True)
+                    updates["Industry_data"] = size_existing(industry_parameters(observations, pd.read_excel(book, "Industry_data")), profiles)
+                    updates["simple_industry"] = pooled_industry(updates["Industry_data"], profiles,
+                                                                 pd.read_excel(book, "simple_industry"), size_for_peak=True)
             if "transport" in args.sectors:
                 fleet, primary = transport_parameters(
                     read_generated(args.out_root / "transport" / "combined" / "transport_all.csv"),

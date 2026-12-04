@@ -329,6 +329,7 @@ def write_model_ready_industry_data(
     include_efuels: bool = True,
     output_name: str = INDUSTRY_DATA_FILE,
     write_workbook: bool = True,
+    profiles: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     src = pd.read_csv(units_path)
     src = src[src["fuel_type"].isin(FUEL_DEFAULTS)].copy()
@@ -424,6 +425,9 @@ def write_model_ready_industry_data(
             })
             rows.append(row)
     result = annual_limits(pd.DataFrame(rows, columns=INDUSTRY_DATA_COLUMNS))
+    if profiles is not None:
+        from industry.capacity import size_existing
+        result = size_existing(result, profiles)
     result.to_csv(out_dir / output_name, index=False)
     if write_workbook:
         with pd.ExcelWriter(out_dir / INDUSTRY_WORKBOOK_FILE, engine="openpyxl") as writer:
@@ -435,18 +439,20 @@ def write_model_ready_industry_data(
 
 def write_industry_variants(units_path: Path, out_dir: Path, efuels_selected: bool, keep_heat_categories: bool = False) -> None:
     """Write regular/e-fuel tables with and without process-heat categories."""
+    hourly = out_dir / DIST_FILE
+    categories, regular = industry_service_profiles(pd.read_csv(hourly)) if hourly.is_file() else (None, None)
     variants = {
         "regular": write_model_ready_industry_data(
-            units_path, out_dir, False, False, INDUSTRY_VARIANT_FILES["regular"], False
+            units_path, out_dir, False, False, INDUSTRY_VARIANT_FILES["regular"], False, profiles=regular
         ),
         "efuels": write_model_ready_industry_data(
-            units_path, out_dir, False, True, INDUSTRY_VARIANT_FILES["efuels"], False
+            units_path, out_dir, False, True, INDUSTRY_VARIANT_FILES["efuels"], False, profiles=regular
         ),
         "regular_heat": write_model_ready_industry_data(
-            units_path, out_dir, True, False, INDUSTRY_VARIANT_FILES["regular_heat"], False
+            units_path, out_dir, True, False, INDUSTRY_VARIANT_FILES["regular_heat"], False, profiles=categories
         ),
         "efuels_heat": write_model_ready_industry_data(
-            units_path, out_dir, True, True, INDUSTRY_VARIANT_FILES["efuels_heat"], False
+            units_path, out_dir, True, True, INDUSTRY_VARIANT_FILES["efuels_heat"], False, profiles=categories
         ),
     }
     selected_key = ("efuels" if efuels_selected else "regular") + ("_heat" if keep_heat_categories else "")
@@ -474,17 +480,9 @@ def write_industry_variants(units_path: Path, out_dir: Path, efuels_selected: bo
     )
 
 
-def write_demand_views(hourly_path: Path, out_dir: Path) -> None:
-    """Write explicit total-demand and process-heat views from the SECURES curves."""
-    data = pd.read_csv(hourly_path)
+def industry_service_profiles(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     id_cols = [c for c in ("period", "System", "zone") if c in data.columns]
     category_cols = [c for c in data.columns if c not in id_cols and c != "all"]
-    overall = data[id_cols].copy()
-    overall["all"] = data[category_cols].sum(axis=1)
-    overall.to_csv(out_dir / OVERALL_DIST_FILE, index=False)
-
-    # The reader calls all useful industrial energy "heat", including NON_HEAT.
-    # Keep the separate process-heat-only view below for existing consumers.
     categories = data[id_cols].copy()
     sectors_all: dict[str, list[str]] = {}
     for col in category_cols:
@@ -495,6 +493,22 @@ def write_demand_views(hourly_path: Path, out_dir: Path) -> None:
             categories[name] = pd.to_numeric(data[col], errors="raise")
         sectors_all.setdefault(industry_label(col), []).append(col)
     categories["all"] = categories.drop(columns=id_cols).sum(axis=1)
+    model_heat = data[id_cols].copy()
+    for sector, cols in sectors_all.items():
+        model_heat[sector] = data[cols].sum(axis=1)
+    model_heat["all"] = model_heat[list(sectors_all)].sum(axis=1)
+    return categories, model_heat
+
+
+def write_demand_views(hourly_path: Path, out_dir: Path) -> None:
+    """Write explicit total-demand and process-heat views from the SECURES curves."""
+    data = pd.read_csv(hourly_path)
+    id_cols = [c for c in ("period", "System", "zone") if c in data.columns]
+    category_cols = [c for c in data.columns if c not in id_cols and c != "all"]
+    overall = data[id_cols].copy()
+    overall["all"] = data[category_cols].sum(axis=1)
+    overall.to_csv(out_dir / OVERALL_DIST_FILE, index=False)
+    categories, model_heat = industry_service_profiles(data)
     categories.to_csv(out_dir / "industry_category_profiles.csv", index=False)
     units = pd.read_csv(out_dir / INDUSTRY_VARIANT_FILES["efuels_heat"])
     electric = units.loc[units.fuel_type.eq("Electricity")].copy()
@@ -509,10 +523,6 @@ def write_demand_views(hourly_path: Path, out_dir: Path) -> None:
             )
     electricity = electricity.pivot(index="period", columns="zone", values="Power").reset_index()
     electricity.to_csv(out_dir / "industry_electricity.csv", index=False)
-    model_heat = data[id_cols].copy()
-    for sector, cols in sectors_all.items():
-        model_heat[sector] = data[cols].sum(axis=1)
-    model_heat["all"] = model_heat[list(sectors_all)].sum(axis=1)
     model_heat.to_csv(out_dir / "industry_heat.csv", index=False)
 
     heat_cols = [c for c in category_cols if "[NON_HEAT]" not in c]

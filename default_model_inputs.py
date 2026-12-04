@@ -138,7 +138,7 @@ def default_rows(frame, targets, *, weights=None, quantities=(), weight_basis=No
     return (pd.concat([frame, *additions], ignore_index=True) if additions else frame), notes
 
 
-def complete_defaults(data: Path, targets, generated_files, variants, selected_name, selected_sheets):
+def complete_defaults(data: Path, targets, generated_files, variants, selected_name, selected_sheets, *, selected_only=False):
     # The supplied model's reference calibration already covers this geography.
     if not targets or targets == {("HR", "HR1")}:
         return []
@@ -207,6 +207,9 @@ def complete_defaults(data: Path, targets, generated_files, variants, selected_n
                 or path.stem.endswith(" - Copy")):
             continue
         name = path.relative_to(data).as_posix()
+        if selected_only and ((path.name.startswith("flex_tech") and name != selected_name)
+                              or (path.name.startswith("industry_complex") and name not in generated)):
+            continue
         entry = next((v for v in variants if v["technology_workbook"] == name), None)
         exclude = set(entry["replaced_sheets"]) if entry else set(selected_sheets) if name == selected_name else set()
         # Inland transport adds technology columns to the template cost table.

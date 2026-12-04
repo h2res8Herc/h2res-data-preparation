@@ -407,6 +407,49 @@ and inland waterway freight have separate fleet and infrastructure identifiers.
 The default inland charging and refuelling ratios inherit the domestic shipping
 assumptions and can be edited independently.
 
+#### Shipping demand, propulsion and costs
+
+Domestic coastal freight (`_SHORT`) and inland waterways (`_MID`) replace the
+combined domestic service. International shipping (`_LONG`) remains a separate
+service. The two domestic services inherit the same normalized hourly profile.
+Their annual activities and spatial allocations can differ. Each technology
+in a service sees the same demand. Sum activity once per service and zone.
+The native workbook preserves supplied active fleet counts. Where a domestic
+service has positive annual freight and zero active vessels, its conventional
+diesel row receives a fractional scenario fleet. The default is one
+vessel-equivalent per 10 million annual tonne-km (1,000 tonnes carried over
+10,000 loaded km). This assumption controls per-vessel utilisation and the
+stock eligible for retrofit. Replace the proxy with fleet evidence when
+available. Zero-activity locations need no starting stock. Newbuild and
+retrofit options receive no initial stock from this calculation.
+
+| Native e-fuel fleet option | Interpretation |
+| --- | --- |
+| Conventional marine ICE | Uses the reference oil or compatible distillate fuels for its class. Methanol, ammonia and DME are excluded. There is no dedicated DME vessel. |
+| Methanol or ammonia newbuild | Adds a purpose-built vessel at its full purchase cost. At least 5% of annual fuel energy comes from compatible distillates, including renewable pilot fuels. |
+| Methanol or ammonia retrofit | Converts an existing conventional vessel of the same class. It incurs conversion CAPEX and assumes ten years of remaining service. The same pilot-fuel rule applies. |
+| LNG international newbuild (`ICE_MARINE_LNG_LONG`) | Adds a dedicated methane-capable vessel with zero initial stock. Fossil LNG uses the native `Gas` balance. Synthetic methane (`e_methane`) can replace it up to 100% on a delivered-energy basis. |
+
+For inland pathways without a dedicated cost estimate, the loader applies
+the reference workbook's annual coastal **ratios** to the conventional
+inland vessel's annual CAPEX. This applies separately to each newbuild
+and conversion. In the November 21 reference, the 2025 parent value of
+EUR 88.99 million comes from the diesel Ro-Ro passenger vessel in
+`references_20261116`. It is a proxy for an inland freight vessel. For a
+fleet-specific investment study, supply a class-appropriate annual inland
+parent trajectory in the reference workbook before generation.
+
+The LNG newbuild defaults to 110% of the same year's conventional
+long-distance purchase cost unless the reference supplies a dedicated
+LNG trajectory. Its efficiency and activity profile follow that parent.
+The LNG option represents methane-only propulsion with no mandatory
+distillate pilot. The 5% pilot assumption applies to methanol/ammonia.
+The workbook represents fossil gas at 0.202 t CO2/MWh and synthetic
+methane at zero fossil CO2 under the model's accounting convention.
+Liquefaction, bunkering losses, upstream emissions and methane slip
+are outside this simplified representation. The refactored prescribed-fleet
+export represents baseline fleets and does not optimize these purchases.
+
 In e-fuel workbooks, each active zone has Gas and Oil rows in `PE_generation`.
 Missing rows start with zero production, reserves, imports and exports and
 with ramp-up and ramp-down coefficients of 0.2. These zeros are scenario

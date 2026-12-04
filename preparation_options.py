@@ -3,11 +3,19 @@
 from pathlib import Path
 
 
+def bundled_model_reference(root):
+    current = root / "model_reference_26_11_2026"
+    if (current / "manifest.json").is_file():
+        return current
+    return root / "model_reference_2_11_2026"
+
+
 def portable_reference_path(configured, default):
     path = Path(configured)
     legacy = default.with_name("model_reference")
     if (path.resolve() == legacy.resolve() or
-            (path.name in {default.name, legacy.name} and not (path / "manifest.json").is_file())):
+            (path.name in {legacy.name, "model_reference_2_11_2026", "model_reference_26_11_2026"}
+             and not (path / "manifest.json").is_file())):
         return default
     return path
 

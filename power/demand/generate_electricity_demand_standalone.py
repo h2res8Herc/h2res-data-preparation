@@ -15,11 +15,11 @@ import hashlib
 import json
 import os
 import re
-import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
@@ -28,6 +28,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from h2res_input_schema import model_calendar
 from power.demand.sector_profiles import METHODS, generate_sector_profiles
+from source_downloads import SourceDownloadError, read_source
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -64,10 +65,23 @@ def month_bounds(year: int, month: int) -> tuple[pd.Timestamp, pd.Timestamp]:
     return start, end
 
 
+def month_path(cache_dir: Path, country: str, year: int, month: int) -> Path:
+    return cache_dir / country / str(year) / f"{month:02d}.xml"
+
+
+def cached_month(path: Path) -> bool:
+    try:
+        return path.is_file() and path.stat().st_size > 100
+    except OSError:
+        return False
+
+
 def download_month(country: str, year: int, month: int, token: str,
                    cache_dir: Path, refresh: bool, retries: int = 5) -> Path:
-    out = cache_dir / country / str(year) / f"{month:02d}.xml"
-    if out.exists() and out.stat().st_size > 100 and not refresh:
+    label = f"ENTSO-E {country} {year}-{month:02d}"
+    out = month_path(cache_dir, country, year, month)
+    if not refresh and cached_month(out):
+        print(f"{label}: using cached data", flush=True)
         return out
     if not token:
         raise ValueError(f"ENTSO-E token required to download {country} {year}-{month:02d}; set ENTSOE_API_TOKEN or reuse the monthly XML cache")
@@ -86,23 +100,31 @@ def download_month(country: str, year: int, month: int, token: str,
         ENDPOINT + "?" + urllib.parse.urlencode(params),
         headers={"User-Agent": "H2RES-portable-input-generator/1.0"},
     )
-    last: Exception | None = None
-    for attempt in range(retries):
-        try:
-            with urllib.request.urlopen(request, timeout=180) as response:
-                payload = response.read()
-            root = ET.fromstring(payload)
-            reason = next((e.text for e in root.iter() if e.tag.endswith("reason") and e.text), None)
-            text = next((e.text for e in root.iter() if e.tag.endswith("text") and e.text), None)
-            if root.tag.endswith("Acknowledgement_MarketDocument"):
-                raise RuntimeError(f"ENTSO-E rejected {country} {year}-{month:02d}: {reason or ''} {text or ''}".strip())
-            out.write_bytes(payload)
-            return out
-        except Exception as exc:
-            last = exc
-            if attempt + 1 < retries:
-                time.sleep(min(30, 2 ** attempt))
-    raise RuntimeError(f"ENTSO-E download failed for {country} {year}-{month:02d}: {last}")
+    print(f"{label}: downloading", flush=True)
+    try:
+        payload = read_source(request, label, lambda response: response.read(), timeout=180, attempts=retries)
+    except SourceDownloadError as error:
+        raise RuntimeError(
+            f"{error} To reuse a previously downloaded month, place it at {out} "
+            "and turn off Refresh downloaded source data."
+        ) from None
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError:
+        raise RuntimeError(f"{label}: the API did not return valid XML.") from None
+    if root.tag.endswith("Acknowledgement_MarketDocument"):
+        detail = next((e.text for e in root.iter() if e.tag.endswith("text") and e.text), "No reason provided")
+        raise RuntimeError(f"{label} rejected: {detail.replace(token, '[redacted]')}")
+    if not any(element.tag.endswith("Period") for element in root.iter()):
+        raise RuntimeError(f"{label}: the response did not contain a load period.")
+    with NamedTemporaryFile(dir=out.parent, delete=False) as target:
+        partial = Path(target.name)
+    try:
+        partial.write_bytes(payload)
+        partial.replace(out)
+    finally:
+        partial.unlink(missing_ok=True)
+    return out
 
 
 def duration_minutes(text: str) -> int:
@@ -145,7 +167,6 @@ def national_load(country: str, year: int, token: str, cache_dir: Path,
                   refresh: bool) -> pd.Series:
     monthly = []
     for month in range(1, 13):
-        print(f"ENTSO-E {country} {year}-{month:02d}", flush=True)
         monthly.append(parse_load_xml(download_month(country, year, month, token, cache_dir, refresh)))
     result = pd.concat(monthly).groupby(level=0).mean().sort_index()
     expected = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", inclusive="left", freq="1h", tz="UTC")

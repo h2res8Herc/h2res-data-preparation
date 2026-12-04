@@ -19,11 +19,11 @@ from pathlib import Path
 from tkinter import BooleanVar, StringVar, Tk, filedialog, messagebox
 from tkinter import scrolledtext, ttk
 
-from preparation_options import portable_reference_path, skip_vre_for_config, skip_hydro_for_config
+from preparation_options import bundled_model_reference, portable_reference_path, skip_vre_for_config, skip_hydro_for_config
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_TEMPLATE_DIRECTORY = ROOT / "model_reference_2_11_2026"
+DEFAULT_TEMPLATE_DIRECTORY = bundled_model_reference(ROOT)
 RUNNER = ROOT / "generate_all_sector_inputs.py"
 CONFIG_FILE = ROOT / "data_preparation_config.json"
 LEGACY_CONFIG_FILE = ROOT / "h2res_gui_config.json"
@@ -34,13 +34,12 @@ AVAILABLE_COUNTRIES = (
     "FR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL",
     "PT", "RO", "SE", "SI", "SK",
 )
+COUNTRY_GROUPS = {"ALL", "EU", "EU27", "EUROPE"}
 
 
-def build_command(config: dict, python_executable: str | None = None) -> list[str]:
-    """Translate a validated GUI configuration into runner arguments."""
-    countries = ",".join(x.strip().upper() for x in config["countries"].split(",") if x.strip())
-    sectors = ",".join(x for x in SECTORS if config.get(f"sector_{x}", False))
-    if countries in {"", "ALL"} and config["spatial_level"] == "custom" and config.get("zone_map"):
+def selected_countries(config: dict) -> list[str]:
+    countries = [x.strip().upper() for x in config.get("countries", "").split(",") if x.strip()]
+    if (not countries or COUNTRY_GROUPS.intersection(countries)) and config.get("spatial_level") == "custom" and config.get("zone_map"):
         with open(config["zone_map"], encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             country_column = next(
@@ -48,10 +47,17 @@ def build_command(config: dict, python_executable: str | None = None) -> list[st
                 None,
             )
             if country_column:
-                countries = ",".join(dict.fromkeys(
+                countries = list(dict.fromkeys(
                     row[country_column].strip().upper()
                     for row in reader if row.get(country_column, "").strip()
                 ))
+    return countries
+
+
+def build_command(config: dict, python_executable: str | None = None) -> list[str]:
+    """Translate a validated GUI configuration into runner arguments."""
+    countries = ",".join(selected_countries(config))
+    sectors = ",".join(x for x in SECTORS if config.get(f"sector_{x}", False))
     if not countries:
         raise ValueError(
             "Enter at least one ISO2 country code, or select a custom map whose country column can supply them."
@@ -172,15 +178,32 @@ def command_text(command: list[str]) -> str:
     return subprocess.list2cmdline(command)
 
 
+def entsoe_cache_complete(config: dict) -> bool:
+    if config.get("refresh_sources") or not config.get("data_root"):
+        return False
+    from power.demand.generate_electricity_demand_standalone import AREAS, cached_month, month_path
+
+    country_codes = selected_countries(config)
+    if COUNTRY_GROUPS.intersection(country_codes):
+        country_codes = list(AREAS)
+    year = config.get("electricity_demand_year", "2020")
+    if not str(year).isdecimal() or not country_codes or not set(country_codes).issubset(AREAS):
+        return False
+    cache_dir = Path(config["data_root"]) / "entsoe_load"
+    return all(cached_month(month_path(cache_dir, country, int(year), month))
+               for country in country_codes for month in range(1, 13))
+
+
 def missing_source_tokens(config: dict, environment: dict) -> list[str]:
-    """Repackaging existing files needs no provider credentials."""
+    """Require tokens only for the selected online source requests."""
     if config.get("input_action", "generate") != "generate" or not config.get("sector_power"):
         return []
     messages = []
     if config.get("vre_weather_source") == "renewables-ninja" and not skip_vre_for_config(config) and not environment.get("RENEWABLES_NINJA_TOKEN"):
         messages.append("Set RENEWABLES_NINJA_TOKEN before using Renewables.ninja.")
-    if not config.get("skip_electricity_demand") and not (str(config.get("entsoe_token", "")).strip() or environment.get("ENTSOE_API_TOKEN") or environment.get("ENTSOE_TOKEN")):
-        messages.append("Enter an ENTSO-E API token or select Skip electricity-demand profiles.")
+    token = str(config.get("entsoe_token", "")).strip() or environment.get("ENTSOE_API_TOKEN") or environment.get("ENTSOE_TOKEN")
+    if not config.get("skip_electricity_demand") and not token and not entsoe_cache_complete(config):
+        messages.append("Enter an ENTSO-E API token, reuse a complete monthly cache with Refresh off, or select Skip electricity-demand profiles.")
     return messages
 
 

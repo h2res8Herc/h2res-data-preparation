@@ -44,19 +44,31 @@ def check(root, dependencies=True):
     for name in ['data_preparation_config.json','h2res_gui_config.json','.env','.cdsapirc']:
         if (root/name).exists():
             print('Local user settings found (not part of the released file inventory): '+name)
-    reference=root/'model_reference_2_11_2026'
-    ref=json.loads((reference/'manifest.json').read_text(encoding='utf-8'))
-    assert len(ref['files'])==43
-    for name,record in ref['files'].items():
-        if digest(reference/'data'/name)!=record['sha256']:
-            raise ValueError('Model reference file differs from the bundled reference: '+name)
+    from model_input_bundle import OTHER_WORKBOOKS, TECH_WORKBOOKS
+    from preparation_options import bundled_model_reference
+    reference=bundled_model_reference(root)
+    required=set(TECH_WORKBOOKS) | set(OTHER_WORKBOOKS) | {'generators.csv','electricity_demand.csv','renewable_availability.csv','hydro_inflows.csv'}
+    reference_files = 0
+    for path in sorted(root.glob('model_reference_*')):
+        ref=json.loads((path/'manifest.json').read_text(encoding='utf-8'))
+        missing=required-set(ref['files'])
+        if missing:
+            raise ValueError(f'{path.name} reference inventory lacks {sorted(missing)}')
+        for name,record in ref['files'].items():
+            if digest(path/'data'/name)!=record['sha256']:
+                raise ValueError(f'{path.name} has a modified reference file: {name}')
+        if path == reference:
+            reference_files = len(ref['files'])
+    if not reference_files:
+        raise ValueError('Packaged default model reference is missing')
     modules=['generate_all_sector_inputs','h2res_input_gui','model_input_bundle','model_variants',
              'refactored_input_export','refactored_input_checks','refactored_case_loader','preparation_assets','openmeteo_quota',
              'power_input_links','power_asset_inventory','native_input_checks','regional_network_inputs','policy_input_links',
              'industry.complex_regional_inputs',
              'industry.generate_complex_industry_inputs','industry.facility_sources',
              'industry.regional_allocation','heating.paper_calculator','heating.paper_weather',
-             'transport.script.osm_infrastructure','transport.script.activity_units']
+             'transport.script.osm_infrastructure','transport.script.activity_units',
+             'transport.script.rail_fleet','transport.script.marine_inputs']
     modules += ['power.demand.generate_electricity_demand_standalone','power.demand.sector_profiles']
     for name in modules:
         module=importlib.import_module(name)
@@ -71,7 +83,8 @@ def check(root, dependencies=True):
     household, branches, profile_manifest = library(root/'power/demand/profile_library')
     if household.empty or branches.empty or len(profile_manifest['files']) != 2:
         raise ValueError('The regional-electricity representative-profile library is incomplete')
-    return dict(ready=True,release_files=len(manifest['files']),reference_files=43,
+    return dict(ready=True,release_files=len(manifest['files']),reference_files=reference_files,
+                default_reference=reference.name,
                 local_modules=len(modules),all_sector_dependencies_checked=dependencies,
                 electricity_profile_library_verified=True,
                 generated_country_outputs_included=False,model_executed=False,data_downloaded=False)

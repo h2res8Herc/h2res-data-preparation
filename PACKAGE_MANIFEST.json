@@ -1,7 +1,7 @@
 {
-  "release": "H2RES_Data_Preparation_2026-11-27",
-  "release_date": "2026-11-27",
-  "created_utc": "2026-11-27T08:14:34.727944+00:00",
+  "release": "H2RES_Data_Preparation_Source_2026-12-04",
+  "release_date": "2026-12-04",
+  "created_utc": "2026-12-04T09:53:03.638018+00:00",
   "application": "Energy Data Sourcing and Preparation",
   "target": "Windows x64; Python 3.12 offline, compatible Python 3.10+ online",
   "native_model_format": "H2RES_2.11.2026_novi",
@@ -34,8 +34,8 @@
       "sha256": "f6e8d5ebd77d6b11cb7a73d4ee309fd4d50bbe819772fa623c4f6e81202900bb"
     },
     "README.md": {
-      "bytes": 8497,
-      "sha256": "efa4b9308213a18101bcd2498ad81379e56c3f67b78a0613aed48c821610a5f5"
+      "bytes": 8842,
+      "sha256": "cc1e2c33c46581cc525e8021144c55e15be5e8b232e10fd190a54e508267a23f"
     },
     "README_PORTABLE_INPUT_GENERATOR.txt": {
       "bytes": 7702,
@@ -66,12 +66,12 @@
       "sha256": "d8aa6b9f51b32c71f4d8a23d99ba985c1b56e12948c5632d970afb0d0eb5e875"
     },
     "TECHNICAL_DOCUMENTATION.md": {
-      "bytes": 29668,
-      "sha256": "3fa47d91d64106ea1695120cb40b7e71603b204bd798a5310393efed5ce1c336"
+      "bytes": 32870,
+      "sha256": "f98b5dbec224eb244ba3fd1f1ac76d3211dc3cf6c7cf3017001e1cc4945f3ca4"
     },
     "USER_GUIDE.md": {
-      "bytes": 21210,
-      "sha256": "4e9a82eb0ac433dc54a17a6ebaa18ef7d39bbaa4f796ae9166a3b66f3c209d43"
+      "bytes": 22566,
+      "sha256": "c98261ac8b8ea8bd16742b1c585a6956b170c87b496005205d4a69092a382e7a"
     },
     "build_macroregion_map.py": {
       "bytes": 2515,
@@ -82,8 +82,8 @@
       "sha256": "b4eb6fe02ecedb98607df94f66f011c2971349c56ce64aa82fa2f4f4003e7e19"
     },
     "default_model_inputs.py": {
-      "bytes": 15668,
-      "sha256": "151726f560ffdc34b89853f2b485e7b2ab940bb959c4e0b73dd4faacac39d1b0"
+      "bytes": 15873,
+      "sha256": "efd759be434c4fa55aaa1c25b3b01911b293d5986771316ba06561d1bcab03ae"
     },
     "docs/ASSUMPTIONS_AND_LIMITATIONS.md": {
       "bytes": 10958,
@@ -1214,12 +1214,12 @@
       "sha256": "43e34064d6ce9dc84c2a9e495e97d81beda9c6ff2540e4b218b564887f8eae48"
     },
     "generate_all_sector_inputs.py": {
-      "bytes": 46642,
-      "sha256": "b6301a088f5666c05bc5631da4ebb723a886fc97731ebcb3d80c961e4f116769"
+      "bytes": 46680,
+      "sha256": "7877bc6cd1a52404282042d9413a91573afc1f5d3c860a7f0e1f0259652ffde1"
     },
     "h2res_input_gui.py": {
-      "bytes": 40851,
-      "sha256": "114168c9bfc8fb712d96ecfc0114346f7e82c32908c7970b933ec4481a64f9b8"
+      "bytes": 41948,
+      "sha256": "2faab798d48ff073d4bffe446333a1f7929eaf4f2e3d0e8f9f2adf5662b8c253"
     },
     "h2res_input_schema.py": {
       "bytes": 5148,
@@ -1253,6 +1253,10 @@
       "bytes": 4301,
       "sha256": "d61abdc7d94691d51ba011122524741b6f58806aad5672751478e32967ef8d75"
     },
+    "industry/capacity.py": {
+      "bytes": 4826,
+      "sha256": "628952423cff9d75773e189221921aaa7539c2b59d48d7e31e82d74398c1e7cf"
+    },
     "industry/complex_regional_inputs.py": {
       "bytes": 1431,
       "sha256": "1cb1a8bdd24682652e9dea1f9aaf1cf7d5b5d7870dfc7393dd73e2140d0c4822"
@@ -1274,8 +1278,8 @@
       "sha256": "61294b4e4c5b671ce6130f52a3e4166f538aa2ca5496a4ef93f9c6451433e6a3"
     },
     "industry/generate_industry_inputs_standalone.py": {
-      "bytes": 90250,
-      "sha256": "0057e81c6b748882227950e37877159375b39f0d161368712f166ec6a9b218cb"
+      "bytes": 90829,
+      "sha256": "d40f7ff8409fa8e1655c3ffdbcdbec0c09cb3492fe1f0f75c3eeebef10777c43"
     },
     "industry/handoff/model/data/sources/JRC-IDEES-2023_EmissionBalance_HR.xlsx": {
       "bytes": 1579169,
@@ -1322,8 +1326,8 @@
       "sha256": "de15fc241aa773420b3c29bff2cd1fe9e30e917905b867ae6548fa8aa7b96bb5"
     },
     "industry/remainder_formulas.py": {
-      "bytes": 6346,
-      "sha256": "5b19d58aa0858b47274dd78172a685bb3969287d16927a80711a1c7fbd637078"
+      "bytes": 6952,
+      "sha256": "539d2bb588a8e9240135e26f96086895ef37dc3d9e0f483d1ea8e0820a527d3e"
     },
     "launch_data_preparation.ps1": {
       "bytes": 4141,
@@ -1334,8 +1338,8 @@
       "sha256": "f6e8d5ebd77d6b11cb7a73d4ee309fd4d50bbe819772fa623c4f6e81202900bb"
     },
     "model_input_bundle.py": {
-      "bytes": 80489,
-      "sha256": "0bda74fac6076af8eb0e8264d980d1ccb2076461985c225d3e3960efe66a5e4e"
+      "bytes": 89054,
+      "sha256": "8d1d2c079af9e2002be326e8c4341c325913b7298da071401b01c849132d55c9"
     },
     "model_ready_package.py": {
       "bytes": 15203,
@@ -1374,8 +1378,8 @@
       "sha256": "adb6822d81d2016113e90ab36009edcb4c3cb74617d7481546e492b8a21c3be5"
     },
     "model_reference_2_11_2026/data/flex_tech_categories.xlsx": {
-      "bytes": 6861982,
-      "sha256": "e514a5f9bfaf12cfa6f840eb835b76fcbf8a5748eb4fb11b6bd7b77bcfe939db"
+      "bytes": 6862313,
+      "sha256": "a208c7652a17c7f1bfdbad55718922a1e9299117c0f44a95e1d4d0605db1ed72"
     },
     "model_reference_2_11_2026/data/flex_tech_complex_industry.xlsx": {
       "bytes": 6674825,
@@ -1386,8 +1390,8 @@
       "sha256": "4d6a72cf31c8c738e305aae71678c9a6b083c47ffaeba4fad93655c660e11762"
     },
     "model_reference_2_11_2026/data/flex_tech_efuel_categories.xlsx": {
-      "bytes": 5926707,
-      "sha256": "96f95979e3ae169c494f24113a21f231675e98907fdfc113f05a736dc1b94fe1"
+      "bytes": 5926787,
+      "sha256": "40261d5946b5e29b2e1061e5d63c717a18faa3ae4024a88683f367f5336196e9"
     },
     "model_reference_2_11_2026/data/flex_tech_efuel_complex_industry.xlsx": {
       "bytes": 6479536,
@@ -1514,40 +1518,40 @@
       "sha256": "9da45a99a8df17b676a838f128987a6f9b0b3340c8dfbbf98f823176b7b9142b"
     },
     "model_reference_2_11_2026/data/variants/technical_2050/flex_tech_efuel_categories.xlsx": {
-      "bytes": 5926598,
-      "sha256": "a0feefcb955cec47ebfb3a810b5f06bbb3145d694cfdb2f1dd9217579f12b5ae"
+      "bytes": 5926676,
+      "sha256": "e4c4ab5e9a9441060d1a46349cadae4e284ff9427f7d4b3189a34fcdeafccd63"
     },
     "model_reference_2_11_2026/manifest.json": {
-      "bytes": 7079,
-      "sha256": "61c4ea80aaa70bfc70c1cd0e334010c8299c1df8bf13a7bed1a35953a77d346f"
+      "bytes": 8083,
+      "sha256": "9da3ce14a6f023ec03a89a57a5f50eadd52b47f434c2757aae95bbfddfeaaed8"
     },
     "model_variants.py": {
-      "bytes": 15935,
-      "sha256": "c4c66b2edbf6a6540fb7a19278c5eb08653962bb5eda5083fafa7cfa7e9447fb"
+      "bytes": 16301,
+      "sha256": "17620a0ea46cff09a3a4a6d337a2c5d004315dbdf6bf4a1fe14b778a868dc99f"
     },
     "native_data_delivery.py": {
       "bytes": 7280,
       "sha256": "bd8fd216ea00c6e5091918521b5df7cd17451452982dda24452fbb61e2c74d00"
     },
     "native_input_checks.py": {
-      "bytes": 11617,
-      "sha256": "c657432232ffec52adf5b119dff5374f3d3ef8b1a44c52285eee3f8e22fc4e74"
+      "bytes": 12742,
+      "sha256": "b37d5c07407f8abf1c31ecae8e1e3dd466298e135758516c5db7c08abc9affff"
     },
     "openmeteo_quota.py": {
       "bytes": 7959,
       "sha256": "49e50332344650e67261125e86b85e9f2f0b378ae94207acbaba2e85b138ef86"
     },
     "policy_input_links.py": {
-      "bytes": 3811,
-      "sha256": "cda1a8c717f047988fa03f6bfd93f244141cdfc7f52ca623dbe1fad6e95a84a0"
+      "bytes": 7176,
+      "sha256": "ac261448c55d2da313c128e3894edb290f15f6b2feafc43b7a4d23376c627df4"
     },
     "power/VRES_distributions/IRENA_Statistics_Extract_2025H2.xlsx": {
       "bytes": 12726392,
       "sha256": "176e3083f9e03bdcfd6a177a4b302b1af5a00060117cf654ab3aba548dea8794"
     },
     "power/VRES_distributions/build_vre_capacity_weighted_cf_from_schema_openmeteo_weighted.py": {
-      "bytes": 35143,
-      "sha256": "f44c20b1c9391555f7bdb9ed198e190e542e8829ccf28f96d2b4a62742763654"
+      "bytes": 35904,
+      "sha256": "95ffa3d6adc4b17dfa7477c9846662ef5acbc20cc4b9549b91b2dea1814e8dfa"
     },
     "power/data/NUTS_RG_20M_2021_4326_LEVL_3.geojson": {
       "bytes": 1684899,
@@ -1682,8 +1686,8 @@
       "sha256": "4ff0348481d2e273f63441c2eea2f295d576d5304e78b8c941d935d4a28263d3"
     },
     "power/demand/generate_electricity_demand_standalone.py": {
-      "bytes": 17268,
-      "sha256": "ef1dcf73b4d2b44ea4160277378fad8f2608d19091612ff5387398400bc951b9"
+      "bytes": 17954,
+      "sha256": "609572ed0f4e29810f1568cef379abbf5b3f6594f38c901c22188201701054c8"
     },
     "power/demand/profile_library/bdew_2025_hourly.csv": {
       "bytes": 65181,
@@ -1706,16 +1710,16 @@
       "sha256": "c24208cf2f69cd6dbd65f9e164f7016fcf7426170994b0ef9f0c7d1ded2e945d"
     },
     "power/generators/build_genco_union_plus_template_defaults_all.py": {
-      "bytes": 27590,
-      "sha256": "6130de0d7e509b073b155dd46b4a5be5e342a5251d993917927b79c9a1d61567"
+      "bytes": 27643,
+      "sha256": "2a15a5221974426cca21e5ec7b7cf3508053df22278f7c01c235dabe6a1f4999"
     },
     "power/generators/genco_built_all/genco_HR_built.csv": {
       "bytes": 13316,
       "sha256": "290faa1d19da03f891390258335d1248600a74d00a0a22e2bf4b68d28709c335"
     },
     "power/generators/generate_genco_power_sector.py": {
-      "bytes": 21561,
-      "sha256": "53d20820f919e57b646ec86b73754b48940ef45bf9874d63b105fb194bad8361"
+      "bytes": 21599,
+      "sha256": "c808708ccdff4361d81833cdb2cc5211f0f15b7b0b20f285e737ba152fd6a8ac"
     },
     "power/hydro/generate_hydro_inputs_standalone.py": {
       "bytes": 13250,
@@ -1762,8 +1766,8 @@
       "sha256": "3e9abdc64dee57df3fbb1b699633a4a86a306cd3d24ea734b1c6913083d2de52"
     },
     "power_input_links.py": {
-      "bytes": 12815,
-      "sha256": "e5c8d3ed9a58e93b67aabc555dd89a4c71816f7af283b2b7f5d806e3e4bf02a6"
+      "bytes": 18613,
+      "sha256": "bd94b3173b99b330b680fa52f05cedb60e9be57e82447e4142cb17d21220d295"
     },
     "preparation_assets.py": {
       "bytes": 6146,
@@ -1774,8 +1778,8 @@
       "sha256": "6b40aba2dfc02e4e417e260b3a9b6a9b881f81f06cd287b06875d1cf0b9a6e81"
     },
     "preparation_options.py": {
-      "bytes": 1483,
-      "sha256": "e23077b4a1fc319459d1a81ccc84d8cf2c1a6207b80e0657755fd418916dfba1"
+      "bytes": 2084,
+      "sha256": "1a0ef8191b1ce968bc088ff433929edd6c8b9b984468e38f410ab4d57c4f00cc"
     },
     "preparation_python.ps1": {
       "bytes": 6593,
@@ -1794,8 +1798,8 @@
       "sha256": "85eced34766582015086a0a2669285665b7a1aaf634ccc9fef907eb53543e893"
     },
     "refactored_input_export.py": {
-      "bytes": 77127,
-      "sha256": "f39c4f25d1f3ef860df28e8e2bfd4b3be10e9e5ddaba4c47c67feb3d79dd3ef1"
+      "bytes": 77317,
+      "sha256": "a64afee9817f8a29315ccba932d291726996444ed0b9e87a59a22526891bad42"
     },
     "refactored_reference/contract.json": {
       "bytes": 13374,
@@ -1838,12 +1842,16 @@
       "sha256": "ee9b3d64a52b4cd7acab29cb19c36aff13e95367990f87c73bd5518a92f598ea"
     },
     "sector_method_provenance.py": {
-      "bytes": 16923,
-      "sha256": "e4e02ca7cafde161da2f86547999912f9078734bffad6b9fc1ae6ca4935dda1d"
+      "bytes": 16987,
+      "sha256": "92b10579a95481c50ebb99fb9688dc57a269bf29996b31983b7e71e573773282"
     },
     "setup_windows.ps1": {
       "bytes": 5016,
       "sha256": "b39d470732258ddcac17a1ea16820f59f1a4adcd97c0eed7e21ed3ac08643674"
+    },
+    "source_downloads.py": {
+      "bytes": 3105,
+      "sha256": "2a35fcf39a5ef118c2314fd06fbe879417182062157867da7c3bd854b002fdd0"
     },
     "tests/smoke_reference_export.py": {
       "bytes": 3181,
@@ -1862,8 +1870,8 @@
       "sha256": "b1842184f29e3cb0196171c5f0079ccbf511a157412ece7f6240f7d06286e219"
     },
     "tests/test_data_preparation_startup.py": {
-      "bytes": 2182,
-      "sha256": "174fa76971cabc62465b9a41591841d3be594e8876a3e82317ee149c0fa34ddf"
+      "bytes": 2733,
+      "sha256": "ef080e37397fb9e7fc4de8bd2ffa70ffdb5663f79e43efdd0db57c36e211255b"
     },
     "tests/test_electricity_sector_profiles.py": {
       "bytes": 18283,
@@ -1881,9 +1889,17 @@
       "bytes": 7070,
       "sha256": "414c83d3b396c6285f4080a9e07bda49e6566894d8c7391207c0ed6703dadca4"
     },
+    "tests/test_industry_peak_capacity.py": {
+      "bytes": 3608,
+      "sha256": "bbfaff48fde22f3ea2ca7fb9100ecb051c8e46dbe4ae86a8bf3aa6df992c2a85"
+    },
+    "tests/test_marine_inputs.py": {
+      "bytes": 3077,
+      "sha256": "e86276c9dfcb9ef28fc388059c3c193ab1e2ad46f3aad269f6cbc56d1d5d02ff"
+    },
     "tests/test_model_inputs.py": {
-      "bytes": 19927,
-      "sha256": "bdffc35b04d08ec946881b8335c9e2cc55f1b2660519dc1336becf94f611df0a"
+      "bytes": 20270,
+      "sha256": "41b2fb395b899978f7c4258e94a73e9654a0b2fd3e883b473c7433890bba186f"
     },
     "tests/test_model_ready_package.py": {
       "bytes": 18898,
@@ -1894,8 +1910,8 @@
       "sha256": "c66856a103438663b1c7fc8e73d4fbb39b07e06ed469668336e9027e7b750bff"
     },
     "tests/test_native_input_links.py": {
-      "bytes": 6954,
-      "sha256": "9a4fb18bc7a8596ef89ab1d2df9a8b263b06cc29c71ed1e5e8addee47f62e8d3"
+      "bytes": 9720,
+      "sha256": "8a95a8c02aab012dfeaafe77fa9cf45c5d37f173c908d66742247e0e012e905b"
     },
     "tests/test_native_reader_compatibility.py": {
       "bytes": 2371,
@@ -1922,8 +1938,8 @@
       "sha256": "2df8bed06f423717376cf651be7a539840a3c39e5b6e164419cfd0c7da1bdbe4"
     },
     "tests/test_policy_input_links.py": {
-      "bytes": 1763,
-      "sha256": "99e0f06e1836c7e1dda56081d6148f1994cb665984fe2150dd8fcc058682404c"
+      "bytes": 4512,
+      "sha256": "289510ebc0003dc5583ead784081a7091563a183c3948254dd6ec3607758a47b"
     },
     "tests/test_power_asset_inventory.py": {
       "bytes": 3725,
@@ -1937,13 +1953,17 @@
       "bytes": 6609,
       "sha256": "4da7a8443d708bf74ffb8504fd67cc9e0ae9875f229b5278c499649f7d1b3ff5"
     },
+    "tests/test_rail_fleet.py": {
+      "bytes": 2553,
+      "sha256": "8ae6321c675afb138dd60d74f9bbcd5806816b6c4c4c4933591fdb0ee4a23929"
+    },
     "tests/test_recovery_publication.py": {
       "bytes": 2945,
       "sha256": "ae0b1d3a0696f019c53065102d5fb9d5a7d4b38d2ba44eb217db96a7be9b308d"
     },
     "tests/test_refactored_export.py": {
-      "bytes": 13444,
-      "sha256": "26ea9ed51dbea21d557955874c1e0af7208185fe74d7fe2d0ca5a3cf3ac84941"
+      "bytes": 14700,
+      "sha256": "2b920836cc5ee607a29ef8eb5a3ffba14bc2432225c61ebcc7468c233324a675"
     },
     "tests/test_refactored_preflight.py": {
       "bytes": 6709,
@@ -1965,13 +1985,17 @@
       "bytes": 5783,
       "sha256": "d1724aaf083474fbf767d47b66c9c4e6c41ae67adf10aa0cc83378f8e48fad27"
     },
+    "tests/test_source_downloads.py": {
+      "bytes": 4987,
+      "sha256": "f463229adc317bf510e5da8162d2621c38f8d0e130ec1659d5bbfa6fc62b8092"
+    },
     "tests/test_transport_efficiencies.py": {
       "bytes": 1926,
       "sha256": "bd9898fdd88fc53231116195deb8d0987b575cb3ab82e2d39bb8faec3d56821b"
     },
     "tests/test_vre_preparation.py": {
-      "bytes": 9544,
-      "sha256": "28712b510455f2258cc2a72ae6bbfd6e80ae116e9921353fc53256aef260fef0"
+      "bytes": 10502,
+      "sha256": "f6b3abc6f6410889fb9baaaf1aabaee79204fcbfcd904858b425983c7397eb55"
     },
     "tests/test_weather_rate_limits.py": {
       "bytes": 11866,
@@ -1990,8 +2014,20 @@
       "sha256": "3f6749692a40d497a115856ea5b2135b0c87da072c6fe3f6be2b4c9e356a4afd"
     },
     "tools/check_portable.py": {
-      "bytes": 4512,
-      "sha256": "fdb02584c1db6391f577fe0c9e6771629fc86501d1abbd2dd4409dd65d43a87c"
+      "bytes": 5298,
+      "sha256": "1b46d88b7594f6869c561b09202f37ea02f85ff2e2c9932736e8ce8c74873c2f"
+    },
+    "transport/data/eigl_2019/README.txt": {
+      "bytes": 805,
+      "sha256": "6914e7cbaaa81a26e460647be4146fd340b3c0f92736d1547c0528310771d8b7"
+    },
+    "transport/data/eigl_2019/electricity_tra_demand_2019.tif": {
+      "bytes": 8420476,
+      "sha256": "c355f62cbd52915e078a8260d995c3aa613867aecd6e77964d0864a8ca48e3f1"
+    },
+    "transport/data/eigl_2019/oil_tra_demand_2019.tif": {
+      "bytes": 6074598,
+      "sha256": "cc1a13818e4534dc56ac275cc10adff9da7426e73823c4aa0793e2c5639fe019"
     },
     "transport/script/activity_units.py": {
       "bytes": 4781,
@@ -2006,8 +2042,8 @@
       "sha256": "20a2d292121ac1b0d9fdc4c3e0194ef8fb481462792f6f8f19573428b192be96"
     },
     "transport/script/generate_transport_inputs_standalone.py": {
-      "bytes": 197955,
-      "sha256": "49bd36e25bd856ba5f48cd65050c12e065be8e85d6a2a703ea32c44f3d287c54"
+      "bytes": 199847,
+      "sha256": "7f988c9ef2094c03069fd12b2c3c98717fa90cd15bba836425cca65b9a6d790c"
     },
     "transport/script/idees_navigation_aviation_2020.csv": {
       "bytes": 11594,
@@ -2029,6 +2065,10 @@
       "bytes": 81500,
       "sha256": "f2c2eda12f8d9992fba7293d859e62c96e5e766767ca8ef554bac71d994f064b"
     },
+    "transport/script/marine_inputs.py": {
+      "bytes": 3260,
+      "sha256": "66de76c345df2a9a6721655aa8d514abefdbcfa16efe8189e1d63ef9c49dba3f"
+    },
     "transport/script/navigation_allocation.py": {
       "bytes": 5402,
       "sha256": "022da1ab744061c28fba40a82d7db57a613d8b819af1232c33755057f8fa6ac1"
@@ -2044,6 +2084,14 @@
     "transport/script/plot_transport_regions.py": {
       "bytes": 5741,
       "sha256": "820769453948d16eb7703a61d5f1f2f4fb41bf6641ea4e491d8b3c0b99c572b2"
+    },
+    "transport/script/rail_eq_locon_2020.csv": {
+      "bytes": 4449,
+      "sha256": "34e66770233be6dce14f941e2262ffedd84f2ff263b6f074a4b1d1ba8234c9ff"
+    },
+    "transport/script/rail_fleet.py": {
+      "bytes": 2892,
+      "sha256": "df12b43bab24fef21de14ca22d4e3d6d1f486588a9539269e587ce943c511f12"
     },
     "transport/script/transport_infrastructure.csv": {
       "bytes": 2505,

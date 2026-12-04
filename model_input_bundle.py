@@ -23,13 +23,14 @@ import numpy as np
 import pandas as pd
 
 from h2res_input_schema import annual_limits, model_calendar, transport_identifiers, validate_limits
+from preparation_options import bundled_model_reference, portable_reference_path
 
 ROOT = Path(__file__).resolve().parent
 MODEL_VERSION = "H2RES_2.11.2026_novi"
 DEFAULT_MODEL_ROOT = Path(r"D:\POSAO\H2RES_2.11.2026_novi")
 PREFERRED_MODEL_ROOT = Path(r"D:\POSAO\finalni_26.11.2026")
 LEGACY_REFERENCE = ROOT / "model_reference"
-DEFAULT_REFERENCE = ROOT / "model_reference_2_11_2026"
+DEFAULT_REFERENCE = bundled_model_reference(ROOT)
 TECH_WORKBOOKS = (
     "flex_tech.xlsx", "flex_tech_categories.xlsx", "flex_tech_complex_industry.xlsx",
     "flex_tech_efuel.xlsx", "flex_tech_efuel_categories.xlsx", "flex_tech_efuel_complex_industry.xlsx",
@@ -61,7 +62,8 @@ def snapshot_reference(model_root: Path, destination: Path = DEFAULT_REFERENCE, 
     if missing:
         raise FileNotFoundError("Model reference inputs missing: " + ", ".join(missing))
     paths = [path for path in source.rglob("*") if not skip_archives or
-             (path.relative_to(source).parts[0] != "arhiva" and path.name not in {"arhiva.zip", "modified.zip"})]
+             (path.relative_to(source).parts[0] != "arhiva" and path.name not in {"arhiva.zip", "modified.zip"}
+              and not path.stem.endswith(" - Copy"))]
     files = sorted(path for path in paths if path.is_file())
     directories = sorted(path.relative_to(source).as_posix() for path in paths if path.is_dir())
     (destination / "data").mkdir(parents=True, exist_ok=True)
@@ -156,13 +158,12 @@ def replace_sheets(path: Path, sheets: dict[str, pd.DataFrame]) -> None:
 
 
 def reference_for(args) -> Path:
-    from preparation_options import portable_reference_path
-
     reference = args.model_reference.resolve()
     model_root = args.model_root
     if not model_root:
         reference = portable_reference_path(reference, DEFAULT_REFERENCE).resolve()
     if (model_root is None and reference == DEFAULT_REFERENCE.resolve()
+            and DEFAULT_REFERENCE.name == "model_reference_2_11_2026"
             and (PREFERRED_MODEL_ROOT / 'data' / 'flex_tech.xlsx').is_file()):
         reference = args.data_root.resolve() / 'native_templates' / PREFERRED_MODEL_ROOT.name
         if getattr(args, 'refresh_sources', False) or not (reference / 'manifest.json').is_file():
@@ -423,7 +424,7 @@ def industry_parameters(generated: pd.DataFrame, reference: pd.DataFrame) -> pd.
     return annual_limits(result)
 
 
-def pooled_industry(industry: pd.DataFrame, profiles: pd.DataFrame, template: pd.DataFrame) -> pd.DataFrame:
+def pooled_industry(industry: pd.DataFrame, profiles: pd.DataFrame, template: pd.DataFrame, *, size_for_peak=False) -> pd.DataFrame:
     """Recalculate the numeric remainder so old cached pooling cannot double count."""
     services = ["System", "zone", "Industry", "category"]
     main = industry.loc[~industry.unit_name.str.startswith("HP_industry_", na=False)].copy()
@@ -480,6 +481,11 @@ def pooled_industry(industry: pd.DataFrame, profiles: pd.DataFrame, template: pd
     if not rows:
         return template.iloc[:0].copy()
     result=annual_limits(pd.DataFrame(rows))
+    if size_for_peak:
+        from industry.capacity import apply_floor, capacity_floor, pooled_peaks
+        peaks = pooled_peaks(excluded, profiles)
+        peak = [peaks.get(key, 0.) for key in result[["System", "zone"]].itertuples(index=False, name=None)]
+        result = apply_floor(result, capacity_floor(result, peak))
     # Older simple templates omit ceilings present in Industry_data. Keep
     # those native fields so pooling does not silently discard their bounds.
     additional=[c for c in result if c in {'max_cap','CC_cap','Reboiler_cap','Tank_stor_cap'}
@@ -791,6 +797,7 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
             missing.append(str(demand))
 
     if "industry" in args.sectors:
+        from industry.capacity import size_existing
         if args.industry_mode == "complex":
             base = args.out_root / "industry" / "combined"
             if getattr(args, "all_model_variants", False):
@@ -808,8 +815,11 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 for sheet in ("Industry_data", "simple_industry", "industry_CC", "industry_heat_stor"):
                     if sheet in generated_book.sheet_names:
                         updates[sheet] = pd.read_excel(generated_book, sheet)
-            updates["simple_industry"] = pooled_industry(updates["Industry_data"],read_generated(base/"industry_heat.csv"),
-                                                        pd.read_excel(workbook,"simple_industry"))
+            profile_base = args.out_root / "industry" / "combined" if getattr(args, "all_model_variants", False) else base
+            profiles = read_generated(profile_base / "industry_heat.csv", hourly=True)
+            updates["Industry_data"] = size_existing(updates["Industry_data"], profiles)
+            updates["simple_industry"] = pooled_industry(updates["Industry_data"], profiles,
+                                                        pd.read_excel(workbook, "simple_industry"), size_for_peak=True)
             complex_name = selected_complex_workbook(args.efuels, args.industry_electricity_case)
             shutil.copy2(base / complex_name, data / complex_name)
             process = pd.read_excel(base / complex_name, "Process_data")
@@ -827,10 +837,11 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 variant += "_heat_categories"
             frame = read_generated(base / f"Industry_data_{variant}.csv")
             sector_zones["industry"] = set(frame[["System", "zone"]].drop_duplicates().itertuples(index=False, name=None))
-            updates["Industry_data"] = industry_parameters(frame, pd.read_excel(workbook, sheet_name="Industry_data"))
             profile_name = "industry_category_profiles.csv" if args.industry_mode == "categories" else "industry_heat.csv"
-            updates["simple_industry"] = pooled_industry(updates["Industry_data"], read_generated(base / profile_name),
-                                                        pd.read_excel(workbook, sheet_name="simple_industry"))
+            profiles = read_generated(base / profile_name, hourly=True)
+            updates["Industry_data"] = size_existing(industry_parameters(frame, pd.read_excel(workbook, "Industry_data")), profiles)
+            updates["simple_industry"] = pooled_industry(updates["Industry_data"], profiles,
+                                                        pd.read_excel(workbook, "simple_industry"), size_for_peak=True)
             for name in ("industry_heat.csv", "industry_category_profiles.csv", "industry_electricity.csv"):
                 path = base / name
                 if path.exists():
@@ -912,7 +923,8 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
             for name in ("industry_heat.csv", "industry_category_profiles.csv", "industry_electricity.csv"):
                 emit(name, read_generated(base / name, hourly=True), True)
     from default_model_inputs import complete_defaults
-    default_expansions = complete_defaults(data, desired, written, variants, workbook_name, updates)
+    default_expansions = complete_defaults(data, desired, written, variants, workbook_name, updates,
+                                           selected_only=not variants)
     from power_input_links import renewable_expansion, synchronize as synchronize_power_inputs
     generators, availability, renewable_options = renewable_expansion(
         read_generated(data / "generators.csv"), read_generated(data / "renewable_availability.csv", hourly=True),
@@ -935,7 +947,7 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                      for zone in sorted({z for _,z in desired}) for fuel in ("Gas","Oil") if (zone,fuel) not in keys]
         if additions:
             replace_sheets(path,{"PE_generation":pd.concat([pe,pd.DataFrame(additions)],ignore_index=True)})
-    native_workbooks = list(dict.fromkeys([name for name in TECH_WORKBOOKS if (data/name).is_file()] + [v["technology_workbook"] for v in variants] + [workbook_name]))
+    native_workbooks = list(dict.fromkeys([workbook_name, *(v["technology_workbook"] for v in variants)]))
     power_links = synchronize_power_inputs(data, reference, desired, native_workbooks, expansion_units)
     written.extend(name for name in ['literature_fixed_opex.csv',*(entry['workbook'] for entry in power_links)] if name not in written)
     (output / "generator_input_links.json").write_text(json.dumps(power_links,indent=2),encoding="utf-8")
@@ -961,6 +973,8 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
     from industry.complex_regional_inputs import synchronize as synchronize_complex_activity
     complex_activity_repairs=[]
     for companion in data.glob('industry_complex*.xlsx'):
+        if not variants and companion.name not in written:
+            continue
         notes=synchronize_complex_activity(companion)
         complex_activity_repairs.extend(dict(file=companion.name,**note) for note in notes)
     from scenario_config import apply_scenario
@@ -983,19 +997,26 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
         apply_variant_investments(data, settings, variants, workbook_name,
                                   selected_complex_workbook(args.efuels, args.industry_electricity_case)
                                   if args.industry_mode == "complex" else None)
+    complex_capacity = []
     if "industry" in args.sectors:
+        from industry.capacity import size_complex_workbook
         from industry.remainder_formulas import link as link_remainder
         cases = {v["technology_workbook"]:v for v in variants}
         cases.setdefault(workbook_name,dict(industry_mode=args.industry_mode,efuels=args.efuels,
                                            industry_electricity_case=args.industry_electricity_case))
-        from model_variants import complex_directory
         for name,case in cases.items():
             mode = case["industry_mode"]
-            base = args.out_root/"industry"/"combined"
-            if mode == "complex" and variants:
-                base = complex_directory(args,case["efuels"],case["industry_electricity_case"])
-            curves = base/("industry_category_profiles.csv" if mode == "categories" else "industry_heat.csv")
-            link_remainder(data/name,read_generated(curves))
+            curves = data/("industry_category_profiles.csv" if mode == "categories" else "industry_heat.csv")
+            link_remainder(data/name,read_generated(curves, hourly=True), size_for_peak=True)
+        companions = sorted({name for name in written if name.startswith("industry_complex") and name.endswith(".xlsx")})
+        if companions:
+            profile = read_generated(data/"industry_heat.csv", hourly=True)
+            for name in companions:
+                efuels = name.startswith("industry_complex_efuel")
+                policy = data/("policy_efuel.xlsx" if efuels else "policy.xlsx")
+                base_year = int(pd.read_excel(policy, "setup").years_all.dropna().iloc[0])
+                count = size_complex_workbook(data/name, profile, base_year)
+                complex_capacity.append(dict(workbook=name, base_year=base_year, rows_increased=count))
     reference_info = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
     from industry.fuel_representation import REGULAR_FUEL_METHOD
     manifest = {"model_version": reference_info.get("model_version", MODEL_VERSION), "generated_sectors": args.sectors,
@@ -1025,6 +1046,8 @@ def _export_bundle(args, reference: Path, output: Path) -> dict:
                 "transmission_method": grid["method"] if grid is not None else "regional_reference_network_defaults_v1",
                 "policy_assumptions_file":"policy_input_assumptions.json",
                 "complex_zero_weight_activity_repairs":complex_activity_repairs,
+                "industry_capacity_sizing": "base_year_hourly_useful_output_peak" if "industry" in args.sectors else None,
+                "complex_capacity_sizing": complex_capacity,
                 "industry_fuel_representation": {
                     "method": REGULAR_FUEL_METHOD,
                     "applies_to": "generated non-eFuel Industry_data and simple_industry; detailed complex process tables retain supported purchased heat",
@@ -1200,7 +1223,10 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
     industry = pd.read_excel(book, "Industry_data").dropna(subset=["Industry", "unit_name"])
     from native_input_checks import industry_checks, generator_checks
     simple = pd.read_excel(book,"simple_industry") if "simple_industry" in book.sheet_names else pd.DataFrame()
-    industry_errors,industry_audit = industry_checks(industry,simple,profiles,industry_mode)
+    industry_errors,industry_audit = industry_checks(
+        industry, simple, profiles, industry_mode,
+        check_peak=bool(metadata.get("industry_capacity_sizing")),
+    )
     errors.extend(industry_errors)
     generator_audit = {}
     if {"tech_cost_years","cap_inv_lim"}.issubset(book.sheet_names):
@@ -1290,6 +1316,7 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
     if industry_mode == "complex":
         filename = selected_complex_workbook(efuels, electricity_case)
         complex_book = books.enter_context(pd.ExcelFile(data / filename))
+        complex_tables = {}
         for sheet, columns in {
             "complex_industry": {"System", "zone", "Industry", "branch", "component", "unit_name", "efficiency", "cap_mw"},
             "Process_data": {"System", "zone", "Industry", "branch", "component", "energy_intensity_MWh_per_activity"},
@@ -1297,6 +1324,7 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
             "CC": {"System", "zone", "Industry", "branch", "CC_capture_rate"},
         }.items():
             frame = pd.read_excel(complex_book, sheet)
+            complex_tables[sheet] = frame
             if not columns.issubset(frame):
                 errors.append(f"{filename}/{sheet} lacks {sorted(columns - set(frame))}")
             available = set(frame[["System", "zone"]].drop_duplicates().itertuples(index=False, name=None))
@@ -1307,6 +1335,15 @@ def _validate_bundle(output, workbook_name, efuels, industry_mode, electricity_c
                 from industry.complex_regional_inputs import zero_weight_activity
                 _,bad=zero_weight_activity(frame,sheet)
                 if bad:errors.append(f'{filename}/{sheet} has positive indexed activity in {bad} zero-allocation rows')
+        sizing = next((entry for entry in metadata.get("complex_capacity_sizing", []) if entry["workbook"] == filename), None)
+        if sizing and not errors:
+            from industry.capacity import complex_floor
+            equipment = complex_tables["complex_industry"]
+            required = complex_floor(equipment, complex_tables["Process_data"], complex_tables["Product_demand"],
+                                     profiles, sizing["base_year"])
+            deficit = required - equipment.cap_mw
+            if deficit.gt(1e-6).any():
+                errors.append(f"{filename} has a base-year process capacity shortfall of {deficit.max():.6g} MW")
     warnings.append("Coverage validation does not solve the optimization model or certify scenario feasibility.")
     scenario_file = output / "scenario.json"
     if industry_mode == "complex" and (output / "complex_generation.json").exists() and not scenario_file.exists():
